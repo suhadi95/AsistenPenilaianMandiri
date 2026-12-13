@@ -5045,7 +5045,9 @@ Database::initDatabase();
       if (isFailed && failureBox) {
         failureBox.classList.remove('hidden');
         let cleanReason = grade.status.replace(/^Gagal:\s*/i, '');
-        let advice = 'Periksa apakah nama file atau isi berkas mahasiswa di Drive memuat NIM atau nama yang sesuai.';
+        let advice = cleanReason.toLowerCase().includes('internal server') || cleanReason.toLowerCase().includes('memory')
+          ? 'Terjadi kesalahan internal pada server saat memproses berkas. Silakan klik tombol nilai ulang pada mahasiswa ini.'
+          : 'Periksa apakah nama file atau isi berkas mahasiswa di Drive memuat NIM atau nama yang sesuai.';
 
         const legacyDelim = '\u{1F4A1} Rekomendasi Solusi:';
         if (grade.catatan_ai && (grade.catatan_ai.includes('[Rekomendasi Solusi]:') || grade.catatan_ai.includes(legacyDelim))) {

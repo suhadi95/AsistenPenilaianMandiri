@@ -73,10 +73,11 @@ class IntegrityService {
             }
         }
 
-        // CMap gabungan sebagai fallback jika font name tidak terdeteksi
+        // CMap gabungan sebagai fallback jika font name tidak terdeteksi (dibatasi agar hemat memori)
         $mergedCMap = [];
         foreach ($cmaps as $cm) {
             foreach ($cm as $cid => $char) {
+                if (count($mergedCMap) >= 30000) break 2;
                 $mergedCMap[$cid] = $char;
             }
         }
@@ -209,9 +210,15 @@ class IntegrityService {
             foreach ($charBlocks[1] as $block) {
                 if (preg_match_all('#<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>#', $block, $entries, PREG_SET_ORDER)) {
                     foreach ($entries as $e) {
+                        if (count($mapping) >= 20000) break 2;
                         $src = hexdec($e[1]);
                         $dst = hexdec($e[2]);
-                        $mapping[$src] = mb_chr($dst, 'UTF-8');
+                        if ($dst > 0 && $dst <= 0x10FFFF) {
+                            $ch = mb_chr($dst, 'UTF-8');
+                            if ($ch !== false) {
+                                $mapping[$src] = $ch;
+                            }
+                        }
                     }
                 }
             }
@@ -220,11 +227,23 @@ class IntegrityService {
             foreach ($rangeBlocks[1] as $block) {
                 if (preg_match_all('#<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>#', $block, $seqRanges, PREG_SET_ORDER)) {
                     foreach ($seqRanges as $sr) {
+                        if (count($mapping) >= 20000) break 2;
                         $start = hexdec($sr[1]);
                         $end = hexdec($sr[2]);
                         $destStart = hexdec($sr[3]);
+                        // Batasi rentang agar CMap besar/identity (mis. <0000> <FFFFFF>) tidak menghabiskan memori PHP
+                        if ($end < $start || ($end - $start) > 4096) {
+                            continue;
+                        }
                         for ($c = $start; $c <= $end; $c++) {
-                            $mapping[$c] = mb_chr($destStart + ($c - $start), 'UTF-8');
+                            if (count($mapping) >= 20000) break 3;
+                            $codePoint = $destStart + ($c - $start);
+                            if ($codePoint > 0 && $codePoint <= 0x10FFFF) {
+                                $ch = mb_chr($codePoint, 'UTF-8');
+                                if ($ch !== false) {
+                                    $mapping[$c] = $ch;
+                                }
+                            }
                         }
                     }
                 }

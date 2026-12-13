@@ -1138,7 +1138,7 @@ try {
                             'file_name'       => '',
                             'nilai_total'     => null,
                             'rincian_poin'    => '',
-                            'catatan_ai'      => "[PENILAIAN GAGAL]:\n{$reason}",
+                            'catatan_ai'      => "[PENILAIAN GAGAL]:\n{$reason}\n\n[Rekomendasi Solusi]:\nTerjadi kesalahan internal pada server saat memproses berkas. Silakan coba nilai ulang mahasiswa ini atau periksa log error server jika berulang.",
                             'status'          => "Gagal: {$reason}",
                             'waktu_penilaian' => date('d/m/Y H:i:s')
                         ]);
