@@ -7,7 +7,7 @@
 error_reporting(E_ALL);
 ini_set('display_errors', '0');
 @set_time_limit(180);
-@ini_set('memory_limit', '256M');
+@ini_set('memory_limit', '512M');
 
 require_once __DIR__ . '/core/Database.php';
 require_once __DIR__ . '/core/Helper.php';
@@ -949,6 +949,22 @@ try {
             $students = Database::fetchAll("SELECT * FROM students WHERE id_kelas = ? ORDER BY nim ASC", [$classId]);
             $grades = Database::fetchAll("SELECT * FROM grades WHERE id_tugas = ? AND id_kelas = ?", [$taskId, $classId]);
 
+            // Pulihkan otomatis status 'Sedang Menilai...' yang tertinggal akibat crash/timeout/HTTP 500 sebelumnya
+            $hasStuckGrading = false;
+            foreach ($grades as &$gRef) {
+                if (stripos($gRef['status'] ?? '', 'sedang') !== false) {
+                    $gRef['status'] = 'Belum Dinilai';
+                    $hasStuckGrading = true;
+                }
+            }
+            unset($gRef);
+            if ($hasStuckGrading) {
+                Database::execute(
+                    "UPDATE grades SET status = 'Belum Dinilai' WHERE id_tugas = ? AND id_kelas = ? AND LOWER(status) LIKE '%sedang%'",
+                    [$taskId, $classId]
+                );
+            }
+
             // Ambil pemetaan Google Drive File URL
             $driveMap = class_exists('GoogleDriveService') ? GoogleDriveService::getDriveFileMap($taskId, $classId) : [];
 
@@ -1097,7 +1113,49 @@ try {
             }
 
             $taskQuestionData = FileService::getTaskQuestionPayload($taskId, $task['task_file_ref']);
+
+            // Daftarkan shutdown handler untuk menangkap PHP Fatal Error (mis. timeout / kehabisan memori)
+            $gradingCtx = [
+                'active'  => true,
+                'taskId'  => $taskId,
+                'classId' => $classId,
+                'nim'     => $student['nim'],
+                'nama'    => $student['nama_mahasiswa']
+            ];
+            register_shutdown_function(function () use (&$gradingCtx) {
+                if (empty($gradingCtx['active'])) return;
+                $lastErr = error_get_last();
+                $fatalTypes = [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR];
+                if ($lastErr && in_array($lastErr['type'], $fatalTypes, true)) {
+                    $errDetail = $lastErr['message'] ?? 'Fatal server error';
+                    $reason = "Kesalahan internal server saat menilai: {$errDetail}";
+                    try {
+                        GradingService::saveGrade([
+                            'id_tugas'        => $gradingCtx['taskId'],
+                            'id_kelas'        => $gradingCtx['classId'],
+                            'nim'             => $gradingCtx['nim'],
+                            'nama_mahasiswa'  => $gradingCtx['nama'],
+                            'file_name'       => '',
+                            'nilai_total'     => null,
+                            'rincian_poin'    => '',
+                            'catatan_ai'      => "[PENILAIAN GAGAL]:\n{$reason}",
+                            'status'          => "Gagal: {$reason}",
+                            'waktu_penilaian' => date('d/m/Y H:i:s')
+                        ]);
+                    } catch (Throwable $ignored) {}
+                    if (!headers_sent()) {
+                        http_response_code(500);
+                        header('Content-Type: application/json; charset=utf-8');
+                        echo json_encode([
+                            'success' => false,
+                            'message' => $reason
+                        ], JSON_UNESCAPED_UNICODE);
+                    }
+                }
+            });
+
             $res = GradingService::gradeStudent($task, $student, $settings, $taskQuestionData);
+            $gradingCtx['active'] = false;
             Helper::json($res);
             break;
 

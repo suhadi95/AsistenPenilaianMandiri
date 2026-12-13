@@ -92,16 +92,9 @@ class GradingService {
         $classId = trim($student['id_kelas'] ?? $task['id_kelas'] ?? '');
         $taskId = trim($task['id_tugas']);
 
-        // Catat status sedang menilai
-        self::saveGrade([
-            'id_tugas'        => $taskId,
-            'id_kelas'        => $classId,
-            'nim'             => $nim,
-            'nama_mahasiswa'  => $nama,
-            'file_name'       => '',
-            'status'          => 'Sedang Menilai...',
-            'waktu_penilaian' => date('d/m/Y H:i:s')
-        ]);
+        // Catatan: status 'Menilai...' ditampilkan secara real-time di UI selama request berjalan
+        // dan tidak lagi ditulis ke database sebelum selesai agar tidak pernah terjebak (stuck)
+        // jika terjadi HTTP 500, timeout, atau proses terputus.
 
         try {
             // 1. Ambil berkas jawaban mahasiswa
@@ -208,21 +201,25 @@ class GradingService {
 
             // 5. Pindai Residu Bot AI secara deterministik lokal & integrasi multimodal
             $localText = '';
-            if (!empty($submission['isTextOnly'])) {
-                $localText = $submission['textContent'] ?? '';
-            } else {
-                $subDir = FileService::getSubmissionsDir($taskId, $classId);
-                $cleanSubFile = basename($submission['fileName'] ?? '');
-                $p = "{$subDir}/{$cleanSubFile}";
-                if (file_exists($p)) {
-                    $localText = IntegrityService::extractTextFromFile($p);
+            try {
+                if (!empty($submission['isTextOnly'])) {
+                    $localText = $submission['textContent'] ?? '';
                 } else {
-                    $sharedDir = FileService::getSharedSubmissionsDir($taskId);
-                    $pShared = "{$sharedDir}/{$cleanSubFile}";
-                    if (file_exists($pShared)) {
-                        $localText = IntegrityService::extractTextFromFile($pShared);
+                    $subDir = FileService::getSubmissionsDir($taskId, $classId);
+                    $cleanSubFile = basename($submission['fileName'] ?? '');
+                    $p = "{$subDir}/{$cleanSubFile}";
+                    $targetLocalPath = file_exists($p) ? $p : (FileService::getSharedSubmissionsDir($taskId) . "/{$cleanSubFile}");
+                    if (file_exists($targetLocalPath)) {
+                        $extLocal = strtolower(pathinfo($targetLocalPath, PATHINFO_EXTENSION));
+                        $sizeLocal = @filesize($targetLocalPath) ?: 0;
+                        // Hindari kehabisan memori PHP saat regex PDF berukuran sangat besar (> 12 MB)
+                        if ($extLocal !== 'pdf' || $sizeLocal <= 12 * 1024 * 1024) {
+                            $localText = IntegrityService::extractTextFromFile($targetLocalPath);
+                        }
                     }
                 }
+            } catch (Throwable $scanErr) {
+                $localText = '';
             }
 
             $aiScan = IntegrityService::detectAiBotResidue($localText);
@@ -284,7 +281,7 @@ class GradingService {
                 'waktu_penilaian'     => date('d/m/Y H:i:s')
             ];
 
-        } catch (Exception $err) {
+        } catch (Throwable $err) {
             $rawErrMsg = $err->getMessage();
             $lowerErr = strtolower($rawErrMsg);
 
@@ -342,7 +339,7 @@ class GradingService {
      */
     public static function resetFailedGrades(string $taskId, string $classId): array {
         Database::execute(
-            "UPDATE grades SET status = 'Belum Dinilai', catatan_ai = '' WHERE id_tugas = ? AND id_kelas = ? AND status LIKE 'Gagal%'",
+            "UPDATE grades SET status = 'Belum Dinilai', catatan_ai = '' WHERE id_tugas = ? AND id_kelas = ? AND (status LIKE 'Gagal%' OR status LIKE 'Sedang%')",
             [$taskId, $classId]
         );
         return [

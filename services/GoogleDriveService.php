@@ -641,6 +641,12 @@ class GoogleDriveService {
             );
         }
 
+        // 6b. Pulihkan status 'Sedang Menilai...' yang mungkin tertinggal
+        Database::execute(
+            "UPDATE grades SET status = 'Belum Dinilai' WHERE id_tugas = ? AND id_kelas = ? AND LOWER(status) LIKE '%sedang%'",
+            [$taskId, $classId]
+        );
+
         $msg = "Berhasil menyinkronkan {$syncedCount} berkas dari Google Drive!";
         if ($deletedCount > 0) {
             $msg .= " ({$deletedCount} berkas yang telah dihapus di Drive berhasil dibersihkan dari server).";
@@ -868,6 +874,12 @@ class GoogleDriveService {
                 [$item['driveUrl'], $taskId, $fn]
             );
         }
+
+        // 6b. Pulihkan status 'Sedang Menilai...' yang mungkin tertinggal untuk tugas ini
+        Database::execute(
+            "UPDATE grades SET status = 'Belum Dinilai' WHERE id_tugas = ? AND LOWER(status) LIKE '%sedang%'",
+            [$taskId]
+        );
 
         // 7. Salin berkas hasil sinkronisasi ke kelas-kelas terkait
         $updatedClasses = [];

@@ -225,8 +225,8 @@ class FileService {
                 $xml = $zip->getFromIndex($i);
                 if ($xml) {
                     // Tandai posisi gambar atau diagram yang disematkan di dalam teks
-                    $xml = preg_replace('/<w:drawing\b[^>]*>.*?<\/w:drawing>/is', "\n[GAMBAR / DIAGRAM TERSEMAT DI DOKUMEN]\n", $xml);
-                    $xml = preg_replace('/<w:pict\b[^>]*>.*?<\/w:pict>/is', "\n[GAMBAR / DIAGRAM TERSEMAT DI DOKUMEN]\n", $xml);
+                    $xml = preg_replace('/<w:drawing\b[^>]*>.*?<\/w:drawing>/is', "\n[GAMBAR / DIAGRAM TERSEMAT DI DOKUMEN]\n", $xml) ?? $xml;
+                    $xml = preg_replace('/<w:pict\b[^>]*>.*?<\/w:pict>/is', "\n[GAMBAR / DIAGRAM TERSEMAT DI DOKUMEN]\n", $xml) ?? $xml;
 
                     // Konversi batas baris, paragraf, dan sel tabel agar tidak dempet
                     $xml = str_ireplace(['</w:p>', '</w:tr>', '<w:br/>', '<w:cr/>'], "\n", $xml);
@@ -244,7 +244,7 @@ class FileService {
         $lines = explode("\n", $combined);
         $cleanLines = [];
         foreach ($lines as $line) {
-            $trimmed = trim(preg_replace('/[ \t]+/', ' ', $line));
+            $trimmed = trim(preg_replace('/[ \t]+/', ' ', $line) ?? $line);
             if ($trimmed !== '') {
                 $cleanLines[] = $trimmed;
             }

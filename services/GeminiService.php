@@ -431,7 +431,11 @@ Kembalikan format JSON sesuai schema."
      */
     private static function sendPostRequest(string $url, array $payload): array {
         $ch = curl_init($url);
-        $jsonPayload = json_encode($payload, JSON_UNESCAPED_UNICODE);
+        $jsonPayload = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        if ($jsonPayload === false) {
+            curl_close($ch);
+            throw new Exception('Gagal mengodekan payload JSON untuk Gemini API: ' . json_last_error_msg());
+        }
 
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
