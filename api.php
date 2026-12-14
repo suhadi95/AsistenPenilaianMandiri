@@ -18,6 +18,7 @@ require_once __DIR__ . '/services/IntegrityService.php';
 require_once __DIR__ . '/services/GoogleDriveService.php';
 require_once __DIR__ . '/services/UserService.php';
 require_once __DIR__ . '/services/UpdateService.php';
+require_once __DIR__ . '/services/YouTubeSubmissionService.php';
 
 // Pastikan sesi & database terinisialisasi
 UserService::startSession();
@@ -788,7 +789,21 @@ try {
             $task = Database::fetchOne("SELECT * FROM tasks WHERE id_tugas = ?", [$taskId]);
             if (!$task) throw new Exception("Tugas tidak ditemukan.");
 
+            if (strtolower(trim($task['submission_type'] ?? 'file')) === 'youtube') {
             if ($classId) {
+                $ytRow = Database::fetchOne(
+                    "SELECT COUNT(*) AS cnt FROM student_video_links WHERE id_tugas = ? AND id_kelas = ?",
+                    [$task['id_tugas'], $classId]
+                );
+                $subCount = (int)($ytRow['cnt'] ?? 0);
+            } else {
+                $ytRow = Database::fetchOne(
+                    "SELECT COUNT(*) AS cnt FROM student_video_links WHERE id_tugas = ?",
+                    [$task['id_tugas']]
+                );
+                $subCount = (int)($ytRow['cnt'] ?? 0);
+            }
+        } elseif ($classId) {
                 $override = Database::fetchOne(
                     "SELECT drive_folder_id FROM class_task_folders WHERE id_tugas = ? AND id_kelas = ?",
                     [$taskId, $classId]
@@ -817,18 +832,22 @@ try {
             $driveFolderId = Helper::extractDriveFolderId($data['drive_folder_id'] ?? '');
             $rubrikText = trim($data['rubrik_text'] ?? '');
             $bobot = (float)($data['bobot_persentase'] ?? 0);
+            $submissionType = strtolower(trim($data['submission_type'] ?? 'file'));
+            if (!in_array($submissionType, ['file', 'youtube'], true)) {
+                $submissionType = 'file';
+            }
 
             $existing = Database::fetchOne("SELECT id_tugas FROM tasks WHERE id_tugas = ?", [$taskId]);
             if ($existing) {
                 Database::execute(
-                    "UPDATE tasks SET id_mata_kuliah = ?, judul_tugas = ?, deskripsi = ?, task_file_ref = ?, drive_folder_id = ?, rubrik_text = ?, bobot_persentase = ? WHERE id_tugas = ?",
-                    [$courseId, $judul, $deskripsi, $taskFileRef, $driveFolderId, $rubrikText, $bobot, $taskId]
+                    "UPDATE tasks SET id_mata_kuliah = ?, judul_tugas = ?, deskripsi = ?, task_file_ref = ?, drive_folder_id = ?, rubrik_text = ?, bobot_persentase = ?, submission_type = ? WHERE id_tugas = ?",
+                    [$courseId, $judul, $deskripsi, $taskFileRef, $driveFolderId, $rubrikText, $bobot, $submissionType, $taskId]
                 );
             } else {
                 Database::execute(
-                    "INSERT INTO tasks (id_tugas, id_mata_kuliah, judul_tugas, deskripsi, task_file_ref, drive_folder_id, rubrik_text, bobot_persentase, created_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    [$taskId, $courseId, $judul, $deskripsi, $taskFileRef, $driveFolderId, $rubrikText, $bobot, date('Y-m-d H:i:s')]
+                    "INSERT INTO tasks (id_tugas, id_mata_kuliah, judul_tugas, deskripsi, task_file_ref, drive_folder_id, rubrik_text, bobot_persentase, submission_type, created_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [$taskId, $courseId, $judul, $deskripsi, $taskFileRef, $driveFolderId, $rubrikText, $bobot, $submissionType, date('Y-m-d H:i:s')]
                 );
             }
 
@@ -855,7 +874,8 @@ try {
                     'judul_tugas'      => $judul,
                     'deskripsi'        => $deskripsi,
                     'drive_folder_id'  => $driveFolderId,
-                    'bobot_persentase' => $bobot
+                    'bobot_persentase' => $bobot,
+                    'submission_type'  => $submissionType
                 ]
             ]);
             break;
@@ -864,6 +884,7 @@ try {
             UserService::requireAuth();
             $taskId = trim($input['taskId'] ?? $input['id'] ?? '');
             Database::execute("DELETE FROM grades WHERE id_tugas = ?", [$taskId]);
+            Database::execute("DELETE FROM student_video_links WHERE id_tugas = ?", [$taskId]);
             Database::execute("DELETE FROM class_task_folders WHERE id_tugas = ?", [$taskId]);
             Database::execute("DELETE FROM tasks WHERE id_tugas = ?", [$taskId]);
             Helper::json(['success' => true, 'message' => 'Tugas berhasil dihapus.']);
@@ -883,6 +904,108 @@ try {
 
             $res = FileService::handleSubmissionsUpload($taskId, $classId, $uploaded);
             Helper::json($res);
+            break;
+
+        case 'getTaskVideoLinks':
+            UserService::requireAuth();
+            $taskId = trim($input['taskId'] ?? $_GET['taskId'] ?? '');
+            $classId = trim($input['classId'] ?? $_GET['classId'] ?? '');
+            if (!$taskId || !$classId) {
+                throw new Exception("Parameter taskId dan classId wajib disertakan.");
+            }
+            $links = YouTubeSubmissionService::getLinksForClass($taskId, $classId);
+            Helper::json([
+                'success' => true,
+                'links'   => $links,
+                'count'   => count($links)
+            ]);
+            break;
+
+        case 'importYouTubeLinks':
+            $user = UserService::requireAuth();
+            $taskId = trim($_POST['taskId'] ?? $input['taskId'] ?? '');
+            $classId = trim($_POST['classId'] ?? $input['classId'] ?? '');
+            if (!$taskId || !$classId) {
+                throw new Exception("Parameter taskId dan classId wajib disertakan.");
+            }
+
+            $csvContent = '';
+            $source = 'form_csv';
+
+            if (!empty($_FILES['file']['tmp_name']) && is_uploaded_file($_FILES['file']['tmp_name'])) {
+                $csvContent = file_get_contents($_FILES['file']['tmp_name']);
+                $source = 'csv_upload';
+            } elseif (!empty($input['sheetUrl'])) {
+                $sheetRes = YouTubeSubmissionService::fetchGoogleSheetCsv((string)$input['sheetUrl'], $user['id_user']);
+                $csvContent = $sheetRes['csvContent'];
+                $source = 'google_sheets';
+            } elseif (!empty($input['csvText'])) {
+                $csvContent = (string)$input['csvText'];
+                $source = 'csv_paste';
+            } else {
+                throw new Exception("Pilih file CSV hasil Google Form atau masukkan tautan Google Sheets terlebih dahulu.");
+            }
+
+            $parsed = YouTubeSubmissionService::parseAndMatchCsv($csvContent, $taskId, $classId);
+            $saveStats = YouTubeSubmissionService::saveVideoLinks($taskId, $classId, $parsed['matched'], $source);
+            $allLinks = YouTubeSubmissionService::getLinksForClass($taskId, $classId);
+
+            Helper::json([
+                'success'      => true,
+                'saved'        => $saveStats['saved'],
+                'updated'      => $saveStats['updated'],
+                'matchedCount' => count($parsed['matched']),
+                'unmatched'    => $parsed['unmatched'],
+                'invalidUrls'  => $parsed['invalidUrls'],
+                'links'        => $allLinks,
+                'message'      => "Berhasil mengimpor {$saveStats['total']} link video YouTube ({$saveStats['saved']} baru, {$saveStats['updated']} diperbarui)."
+            ]);
+            break;
+
+        case 'saveSingleYouTubeLink':
+            UserService::requireAuth();
+            $taskId = trim($input['taskId'] ?? '');
+            $classId = trim($input['classId'] ?? '');
+            $nim = trim($input['nim'] ?? '');
+            $nama = trim($input['nama'] ?? '');
+            $youtubeUrl = trim($input['youtubeUrl'] ?? '');
+
+            if (!$taskId || !$classId || !$nim || !$youtubeUrl) {
+                throw new Exception("Parameter taskId, classId, nim, dan youtubeUrl wajib diisi.");
+            }
+            if (!GeminiService::parseYouTubeUrl($youtubeUrl)) {
+                throw new Exception("Format link YouTube tidak valid. Gunakan link seperti https://www.youtube.com/watch?v=... atau https://youtu.be/...");
+            }
+
+            $saveStats = YouTubeSubmissionService::saveVideoLinks($taskId, $classId, [[
+                'nim'         => $nim,
+                'nama'        => $nama,
+                'youtube_url' => $youtubeUrl
+            ]], 'manual');
+            $allLinks = YouTubeSubmissionService::getLinksForClass($taskId, $classId);
+            Helper::json([
+                'success' => true,
+                'stats'   => $saveStats,
+                'links'   => $allLinks,
+                'message' => "Link YouTube untuk NIM {$nim} berhasil disimpan."
+            ]);
+            break;
+
+        case 'deleteStudentVideoLink':
+            UserService::requireAuth();
+            $taskId = trim($input['taskId'] ?? '');
+            $classId = trim($input['classId'] ?? '');
+            $nim = trim($input['nim'] ?? '');
+            if (!$taskId || !$classId || !$nim) {
+                throw new Exception("Parameter taskId, classId, dan nim wajib disertakan.");
+            }
+            YouTubeSubmissionService::deleteStudentLink($taskId, $classId, $nim);
+            $allLinks = YouTubeSubmissionService::getLinksForClass($taskId, $classId);
+            Helper::json([
+                'success' => true,
+                'links'   => $allLinks,
+                'message' => "Link YouTube untuk NIM {$nim} telah dihapus."
+            ]);
             break;
 
         case 'validateTaskFile':
@@ -1004,9 +1127,20 @@ try {
                 ]);
             }, $students);
 
-            $submissionsDir = FileService::getSubmissionsDir($taskId, $classId);
-            $submissionFiles = is_dir($submissionsDir) ? array_diff(scandir($submissionsDir), ['.', '..', 'drive_files_map.json']) : [];
-            $uploadedCount = count($submissionFiles);
+            $taskMeta = Database::fetchOne("SELECT submission_type FROM tasks WHERE id_tugas = ?", [$taskId]);
+            $isYouTubeTask = strtolower(trim($taskMeta['submission_type'] ?? 'file')) === 'youtube';
+
+            if ($isYouTubeTask) {
+                $ytCountRow = Database::fetchOne(
+                    "SELECT COUNT(*) AS cnt FROM student_video_links WHERE id_tugas = ? AND id_kelas = ?",
+                    [$taskId, $classId]
+                );
+                $uploadedCount = (int)($ytCountRow['cnt'] ?? 0);
+            } else {
+                $submissionsDir = FileService::getSubmissionsDir($taskId, $classId);
+                $submissionFiles = is_dir($submissionsDir) ? array_diff(scandir($submissionsDir), ['.', '..', 'drive_files_map.json']) : [];
+                $uploadedCount = count($submissionFiles);
+            }
 
             Helper::json([
                 'success'       => true,
@@ -1042,7 +1176,21 @@ try {
 
             // Cari berkas di folder kelas atau shared
             $targetPath = '';
+            if (strtolower(trim($task['submission_type'] ?? 'file')) === 'youtube') {
             if ($classId) {
+                $ytRow = Database::fetchOne(
+                    "SELECT COUNT(*) AS cnt FROM student_video_links WHERE id_tugas = ? AND id_kelas = ?",
+                    [$task['id_tugas'], $classId]
+                );
+                $subCount = (int)($ytRow['cnt'] ?? 0);
+            } else {
+                $ytRow = Database::fetchOne(
+                    "SELECT COUNT(*) AS cnt FROM student_video_links WHERE id_tugas = ?",
+                    [$task['id_tugas']]
+                );
+                $subCount = (int)($ytRow['cnt'] ?? 0);
+            }
+        } elseif ($classId) {
                 $p = FileService::getSubmissionsDir($taskId, $classId) . "/{$cleanFile}";
                 if (file_exists($p)) $targetPath = $p;
             }

@@ -512,6 +512,10 @@ Database::initDatabase();
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
                 <span>Upload ZIP</span>
               </button>
+              <button type="button" onclick="openYouTubeLinksModal()" id="btnImportYouTube" class="hidden bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 font-semibold text-xs px-3 sm:px-3.5 py-2 rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer" title="Impor link video YouTube mahasiswa dari Google Form (CSV / Google Sheets) atau tambah manual">
+                <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+                <span>Impor Link YouTube</span>
+              </button>
               <button type="button" onclick="openClassFolderOverrideModal()" id="btnClassFolderOverride" class="bg-amber-50 border border-amber-200 hover:bg-amber-100 text-amber-800 font-semibold text-xs px-3 sm:px-3.5 py-2 rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer" title="Atur Folder Google Drive khusus untuk kelas ini jika berbeda dari kelas lain">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>
                 <span>Folder Kelas</span>
@@ -1892,6 +1896,24 @@ Database::initDatabase();
         </div>
 
         <div>
+          <label class="block font-semibold text-slate-700 mb-1">Jenis Pengumpulan Tugas</label>
+          <select id="modalTaskSubmissionType" onchange="toggleTaskSubmissionTypeUI()" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 font-semibold text-slate-800">
+            <option value="file">Berkas Dokumen / Kode (Google Drive / Upload ZIP)</option>
+            <option value="youtube">Video YouTube (via Google Form / CSV / Google Sheets)</option>
+          </select>
+        </div>
+
+        <div id="modalTaskYouTubeGuide" class="hidden p-3 bg-rose-50 border border-rose-200 rounded-xl text-[11px] text-rose-900 space-y-1">
+          <p class="font-bold flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-rose-600 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+            <span>Panduan Tugas Video YouTube (Google Form)</span>
+          </p>
+          <p>1. Minta mahasiswa mengunggah video ke YouTube dengan visibilitas <strong>Public</strong> atau <strong>Unlisted</strong> (jangan <em>Private</em>).</p>
+          <p>2. Mahasiswa mengisi Google Form berisi kolom <strong>NIM</strong>, <strong>Nama Mahasiswa</strong>, dan <strong>Link Video YouTube</strong>.</p>
+          <p>3. Setelah tugas dibuat, klik <strong>Impor Link YouTube</strong> di tab Penilaian untuk memasukkan CSV atau tautan Google Sheets dari Form tersebut.</p>
+        </div>
+
+        <div id="modalTaskDriveFolderSection">
           <label class="block font-semibold text-slate-700 mb-1">Tautan / ID Folder Jawaban Mahasiswa di Google Drive</label>
           <div class="flex gap-2">
             <input type="text" id="modalTaskFolderId" placeholder="Tempel URL atau ID Folder Google Drive" class="flex-1 p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500">
@@ -1916,6 +1938,84 @@ Database::initDatabase();
       <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
         <button onclick="closeModal('taskModal')" class="px-4 py-2 bg-slate-100 text-slate-600 rounded-xl font-medium text-xs">Batal</button>
         <button onclick="submitSaveTask()" id="btnSubmitTask" class="px-4 py-2 bg-blue-600 text-white rounded-xl font-semibold text-xs">Simpan Tugas</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL IMPOR & KELOLA LINK VIDEO YOUTUBE MAHASISWA -->
+  <div id="youtubeLinksModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-3xl w-full p-4 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2">
+          <span class="p-1.5 bg-rose-100 text-rose-600 rounded-lg">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+          </span>
+          <div>
+            <h3 class="font-bold text-slate-900 text-base">Link Video YouTube Mahasiswa</h3>
+            <p class="text-[11px] text-slate-500">Impor hasil Google Form (CSV atau Google Sheets) atau tambah manual per mahasiswa.</p>
+          </div>
+        </div>
+        <button onclick="closeModal('youtubeLinksModal')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+        <!-- Opsi 1: Upload CSV Google Form -->
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+          <p class="font-bold text-slate-800">1. Upload File CSV (Ekspor Google Form / Sheets)</p>
+          <p class="text-[11px] text-slate-500">Kolom yang didukung: <code class="bg-white px-1 rounded">NIM</code>, <code class="bg-white px-1 rounded">Nama</code>, dan <code class="bg-white px-1 rounded">Link YouTube</code>.</p>
+          <input type="file" id="ytCsvFileInput" accept=".csv,text/csv" class="w-full text-xs file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-rose-600 file:text-white hover:file:bg-rose-700 cursor-pointer text-slate-600">
+          <button type="button" onclick="submitImportYouTubeCsv()" id="btnImportYtCsv" class="w-full py-2 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl transition cursor-pointer">Impor File CSV</button>
+        </div>
+
+        <!-- Opsi 2: Link Google Sheets Langsung -->
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+          <p class="font-bold text-slate-800">2. Tarik dari Link Google Sheets</p>
+          <p class="text-[11px] text-slate-500">Tempel URL Google Sheets hasil respons Google Form (pastikan Sheet dapat diakses / Viewer).</p>
+          <input type="text" id="ytSheetUrlInput" placeholder="https://docs.google.com/spreadsheets/d/..." class="w-full p-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-rose-500">
+          <button type="button" onclick="submitImportYouTubeSheet()" id="btnImportYtSheet" class="w-full py-2 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-xl transition cursor-pointer">Tarik Data Google Sheets</button>
+        </div>
+      </div>
+
+      <!-- Tambah/Edit Manual 1 Mahasiswa -->
+      <div class="p-3 bg-blue-50/60 border border-blue-200 rounded-xl space-y-2 text-xs">
+        <p class="font-bold text-slate-800">3. Tambah / Ubah Manual (Per Mahasiswa)</p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <select id="ytManualStudentSelect" class="p-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500">
+            <option value="">-- Pilih Mahasiswa --</option>
+          </select>
+          <input type="text" id="ytManualUrlInput" placeholder="https://www.youtube.com/watch?v=..." class="sm:col-span-2 p-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500">
+        </div>
+        <div class="flex justify-end">
+          <button type="button" onclick="submitManualYouTubeLink()" class="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition cursor-pointer">Simpan Link Mahasiswa</button>
+        </div>
+      </div>
+
+      <div id="ytImportAlert" class="hidden p-3 rounded-xl text-xs"></div>
+
+      <!-- Tabel Daftar Link Tersimpan -->
+      <div class="border border-slate-200 rounded-xl overflow-hidden">
+        <div class="bg-slate-50 px-3 py-2 border-b border-slate-200 flex items-center justify-between text-xs">
+          <span class="font-bold text-slate-700">Daftar Link YouTube Tersimpan (<span id="ytSavedCount">0</span>)</span>
+        </div>
+        <div class="max-h-56 overflow-y-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-500 border-b border-slate-100 sticky top-0">
+              <tr>
+                <th class="px-3 py-2">NIM</th>
+                <th class="px-3 py-2">Nama</th>
+                <th class="px-3 py-2">Link Video YouTube</th>
+                <th class="px-3 py-2 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="ytLinksTableBody" class="divide-y divide-slate-100">
+              <tr><td colspan="4" class="px-3 py-4 text-center text-slate-400">Belum ada link video tersimpan.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-2 border-t border-slate-100">
+        <button onclick="closeModal('youtubeLinksModal')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold text-xs">Tutup</button>
       </div>
     </div>
   </div>
@@ -3059,7 +3159,12 @@ Database::initDatabase();
                   <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
                   <span>Seluruh kelas ${courseName}</span>
                 </div>
-                ${t.drive_folder_id ? `
+                ${(t.submission_type === 'youtube') ? `
+                  <div class="inline-flex items-center gap-1 bg-rose-50 text-rose-700 text-[10px] font-bold px-2 py-0.5 rounded-md border border-rose-200">
+                    <svg class="w-3 h-3 text-rose-600" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+                    <span>Video YouTube</span>
+                  </div>
+                ` : (t.drive_folder_id ? `
                   <div class="inline-flex items-center gap-1 bg-sky-50 text-sky-700 text-[10px] font-semibold px-2 py-0.5 rounded-md border border-sky-100" title="Folder Drive Tugas: ${t.drive_folder_id}">
                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>
                     <span>Drive Terhubung</span>
@@ -3069,10 +3174,14 @@ Database::initDatabase();
                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
                     <span>Belum Ada Folder Drive</span>
                   </div>
-                `}
+                `)}
 
                 <div id="cardSubmissionsBadge_${t.id_tugas}" class="inline-flex items-center">
-                  ${(typeof t.submissionCount !== 'undefined' && t.submissionCount > 0) ? `
+                  ${(t.submission_type === 'youtube') ? `
+                    <span class="inline-flex items-center gap-1 ${(t.submissionCount > 0) ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-50 text-slate-600 border-slate-200'} text-[10px] font-bold px-2 py-0.5 rounded-md border">
+                      <span>${t.submissionCount || 0} Link Video</span>
+                    </span>
+                  ` : ((typeof t.submissionCount !== 'undefined' && t.submissionCount > 0) ? `
                     <span class="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-md border border-emerald-200" title="${t.submissionCount} berkas jawaban mahasiswa tersimpan di server">
                       <svg class="w-3 h-3 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg> <span>${t.submissionCount} Berkas di Server</span>
                     </span>
@@ -3080,7 +3189,7 @@ Database::initDatabase();
                     <span class="inline-flex items-center gap-1 bg-sky-50 text-sky-700 text-[10px] font-medium px-2 py-0.5 rounded-md border border-sky-100" title="Klik tombol Sinkron Drive untuk mengunduh berkas jawaban mahasiswa">
                       <svg class="w-3 h-3 text-sky-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg> <span>0 Berkas (Klik Sinkron)</span>
                     </span>
-                  ` : '')}
+                  ` : ''))}
                 </div>
               </div>
             </div>
@@ -3096,7 +3205,14 @@ Database::initDatabase();
                 </div>
               </div>
 
-              ${t.drive_folder_id ? `
+              ${(t.submission_type === 'youtube') ? `
+                <div class="space-y-2">
+                  <button onclick="goToGradingTask('${t.id_tugas}')" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-semibold py-2.5 px-3 rounded-xl text-xs shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+                    <span>Kelola Link &amp; Nilai Video</span>
+                  </button>
+                </div>
+              ` : (t.drive_folder_id ? `
                 <div class="space-y-2">
                   <div class="grid grid-cols-2 gap-2">
                     <button type="button" onclick="syncTaskDriveFromCard('${t.id_tugas}', this)" id="btnCardSync_${t.id_tugas}" class="bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 font-semibold py-2 px-2.5 rounded-xl text-xs transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer" title="Sinkronkan berkas tugas mahasiswa dari Google Drive untuk seluruh kelas di mata kuliah ini">
@@ -3124,7 +3240,7 @@ Database::initDatabase();
                     <span>Koreksi &amp; Nilai Tugas Ini</span>
                   </button>
                 </div>
-              `}
+              `)}
             </div>
           </div>
         `;
@@ -3443,11 +3559,18 @@ Database::initDatabase();
       if (completionBanner) completionBanner.classList.add('hidden');
 
       const task = appState.currentTasks.find(t => t.id_tugas === taskId);
+      const isYouTubeTask = !!(task && task.submission_type === 'youtube');
+      document.getElementById('btnSyncDrive')?.classList.toggle('hidden', isYouTubeTask);
+      document.getElementById('btnUploadZip')?.classList.toggle('hidden', isYouTubeTask);
+      document.getElementById('btnClassFolderOverride')?.classList.toggle('hidden', isYouTubeTask);
+      document.getElementById('btnOpenTaskFolder')?.classList.toggle('hidden', isYouTubeTask);
+      document.getElementById('btnImportYouTube')?.classList.toggle('hidden', !isYouTubeTask);
+
       if (task) {
         document.getElementById('gradingTaskInfo').classList.remove('hidden');
         document.getElementById('taskInfoWeight').textContent = (t => (t.bobot_persentase > 0 ? t.bobot_persentase + '%' : 'Rata-rata'))(task);
         document.getElementById('taskInfoQuestion').textContent = task.task_file_ref ? 'Tercatat di Drive' : 'Belum diisi';
-        document.getElementById('taskInfoFolder').textContent = task.drive_folder_id ? 'Tercatat di Drive' : 'Belum diisi';
+        document.getElementById('taskInfoFolder').textContent = isYouTubeTask ? 'Video YouTube (Form)' : (task.drive_folder_id ? 'Tercatat di Drive' : 'Belum diisi');
       }
 
       // Cek status folder drive khusus kelas
@@ -3486,8 +3609,16 @@ Database::initDatabase();
             : (grades.uploadedCount || 0);
           const folderBadge = document.getElementById('taskInfoFolder');
           const isOAuthConnected = appState.settings?.googleOAuth?.isConnected;
+          const activeTask = appState.currentTasks.find(t => t.id_tugas === taskId);
+          const isYouTube = !!(activeTask && activeTask.submission_type === 'youtube');
           if (folderBadge) {
-            if (count > 0) {
+            if (isYouTube) {
+              if (count > 0) {
+                folderBadge.innerHTML = `<span class="inline-flex items-center gap-1 text-emerald-600 font-bold cursor-pointer hover:underline" onclick="openYouTubeLinksModal()"><span>${count} Link Video YouTube</span></span>`;
+              } else {
+                folderBadge.innerHTML = `<span class="inline-flex items-center gap-1 text-rose-600 font-semibold cursor-pointer hover:underline" onclick="openYouTubeLinksModal()"><span>0 Link (Klik Impor YouTube)</span></span>`;
+              }
+            } else if (count > 0) {
               folderBadge.innerHTML = `<span class="inline-flex items-center gap-1 text-emerald-600 font-bold"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span>${count} Berkas di Server</span></span>`;
             } else if (isOAuthConnected) {
               folderBadge.innerHTML = `<span class="inline-flex items-center gap-1 text-sky-600 font-semibold cursor-pointer hover:underline" onclick="syncCurrentTaskDriveFolder()" title="Klik untuk sinkronkan berkas langsung dari Google Drive"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg><span>0 Berkas (Klik Sinkron Drive)</span></span>`;
@@ -3674,6 +3805,11 @@ Database::initDatabase();
       if (typeof appState.uploadedSubmissionCount !== 'undefined' && appState.uploadedSubmissionCount === 0) {
         const isOAuthConnected = appState.settings?.googleOAuth?.isConnected;
         const task = appState.currentTasks.find(t => t.id_tugas === appState.selectedGradingTaskId);
+        if (task && task.submission_type === 'youtube') {
+          showGlobalAlert('Belum ada link video YouTube mahasiswa yang diimpor untuk kelas ini. Silakan impor CSV Google Form atau link Google Sheets.', 'warning');
+          openYouTubeLinksModal();
+          return;
+        }
         const hasDriveFolder = task && task.drive_folder_id;
 
         if (isOAuthConnected && hasDriveFolder) {
@@ -4740,6 +4876,9 @@ Database::initDatabase();
       if (tRefEl) tRefEl.value = '';
       const tFolderEl = document.getElementById('modalTaskFolderId');
       if (tFolderEl) tFolderEl.value = '';
+      const tSubTypeEl = document.getElementById('modalTaskSubmissionType');
+      if (tSubTypeEl) tSubTypeEl.value = 'file';
+      toggleTaskSubmissionTypeUI();
       const tRubricEl = document.getElementById('modalTaskRubric');
       if (tRubricEl) {
         tRubricEl.value = `## PANDUAN PORSI NILAI TUGAS (TOTAL: 100 POIN)
@@ -4785,6 +4924,9 @@ Database::initDatabase();
           document.getElementById('modalTaskWeight').value = task.bobot_persentase || 0;
           document.getElementById('modalTaskQuestionRef').value = task.task_file_ref || '';
           document.getElementById('modalTaskFolderId').value = task.drive_folder_id || '';
+          const tSubTypeEl = document.getElementById('modalTaskSubmissionType');
+          if (tSubTypeEl) tSubTypeEl.value = task.submission_type || 'file';
+          toggleTaskSubmissionTypeUI();
           document.getElementById('modalTaskRubric').value = task.rubrik_text || '';
 
           const courseSelect = document.getElementById('modalTaskCourseId');
@@ -4819,6 +4961,7 @@ Database::initDatabase();
         bobot_persentase: Number(document.getElementById('modalTaskWeight').value) || 0,
         task_file_ref: document.getElementById('modalTaskQuestionRef').value.trim(),
         drive_folder_id: document.getElementById('modalTaskFolderId').value.trim(),
+        submission_type: document.getElementById('modalTaskSubmissionType')?.value || 'file',
         rubrik_text: document.getElementById('modalTaskRubric').value.trim()
       };
 
@@ -4865,6 +5008,185 @@ Database::initDatabase();
           alert('Gagal menyimpan tugas: ' + err.message);
         })
         .apiSaveTask(data);
+    }
+
+    function toggleTaskSubmissionTypeUI() {
+      const type = document.getElementById('modalTaskSubmissionType')?.value || 'file';
+      const isYt = type === 'youtube';
+      document.getElementById('modalTaskYouTubeGuide')?.classList.toggle('hidden', !isYt);
+      document.getElementById('modalTaskDriveFolderSection')?.classList.toggle('hidden', isYt);
+    }
+
+    function openYouTubeLinksModal() {
+      const taskId = appState.selectedGradingTaskId;
+      const classId = appState.activeClassId;
+      if (!taskId || !classId) {
+        return alert('Pilih kelas dan tugas terlebih dahulu.');
+      }
+
+      const alertBox = document.getElementById('ytImportAlert');
+      if (alertBox) alertBox.classList.add('hidden');
+      const csvInput = document.getElementById('ytCsvFileInput');
+      if (csvInput) csvInput.value = '';
+      const sheetInput = document.getElementById('ytSheetUrlInput');
+      if (sheetInput) sheetInput.value = '';
+      const manualUrl = document.getElementById('ytManualUrlInput');
+      if (manualUrl) manualUrl.value = '';
+
+      // Isi dropdown mahasiswa kelas aktif
+      const sel = document.getElementById('ytManualStudentSelect');
+      if (sel) {
+        const students = appState.currentGrades || [];
+        sel.innerHTML = '<option value="">-- Pilih Mahasiswa --</option>' +
+          students.map(s => `<option value="${escapeHtml(s.nim)}" data-nama="${escapeHtml(s.nama_mahasiswa || '')}">${escapeHtml(s.nim)} - ${escapeHtml(s.nama_mahasiswa || '')}</option>`).join('');
+      }
+
+      openModal('youtubeLinksModal');
+      loadYouTubeLinksTable();
+    }
+
+    async function loadYouTubeLinksTable() {
+      const taskId = appState.selectedGradingTaskId;
+      const classId = appState.activeClassId;
+      if (!taskId || !classId) return;
+
+      try {
+        const res = await AppAPI.getTaskVideoLinks(taskId, classId);
+        renderYouTubeLinksTable(res.links || []);
+      } catch (err) {
+        showGlobalAlert('Gagal memuat daftar link YouTube: ' + err.message, 'error');
+      }
+    }
+
+    function renderYouTubeLinksTable(links) {
+      const tbody = document.getElementById('ytLinksTableBody');
+      const countEl = document.getElementById('ytSavedCount');
+      if (countEl) countEl.textContent = (links || []).length;
+
+      appState.uploadedSubmissionCount = (links || []).length;
+      const folderBadge = document.getElementById('taskInfoFolder');
+      if (folderBadge) {
+        if ((links || []).length > 0) {
+          folderBadge.innerHTML = `<span class="inline-flex items-center gap-1 text-emerald-600 font-bold cursor-pointer hover:underline" onclick="openYouTubeLinksModal()"><span>${links.length} Link Video YouTube</span></span>`;
+        } else {
+          folderBadge.innerHTML = `<span class="inline-flex items-center gap-1 text-rose-600 font-semibold cursor-pointer hover:underline" onclick="openYouTubeLinksModal()"><span>0 Link (Klik Impor YouTube)</span></span>`;
+        }
+      }
+
+      if (!tbody) return;
+      if (!links || links.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="px-3 py-4 text-center text-slate-400">Belum ada link video tersimpan.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = links.map(l => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 font-mono font-semibold text-slate-700">${escapeHtml(l.nim)}</td>
+          <td class="px-3 py-2 text-slate-700">${escapeHtml(l.nama_mahasiswa || '-')}</td>
+          <td class="px-3 py-2">
+            <a href="${escapeHtml(l.youtube_url)}" target="_blank" rel="noopener noreferrer" class="text-rose-600 hover:underline font-medium break-all">${escapeHtml(l.youtube_url)}</a>
+          </td>
+          <td class="px-3 py-2 text-right">
+            <button type="button" onclick="deleteYouTubeLink('${escapeHtml(l.nim)}')" class="text-rose-600 hover:text-rose-800 font-semibold text-[11px] cursor-pointer">Hapus</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function showYtImportFeedback(res) {
+      const box = document.getElementById('ytImportAlert');
+      if (!box) return;
+      let html = `<p class="font-bold">${escapeHtml(res.message || 'Impor selesai.')}</p>`;
+      if (res.unmatched && res.unmatched.length > 0) {
+        html += `<p class="mt-1 text-amber-800">Baris tidak cocok dengan NIM/Nama kelas (${res.unmatched.length}): ` +
+          res.unmatched.slice(0, 5).map(u => `${escapeHtml(u.nim || u.nama || ('Baris ' + u.row))}`).join(', ') +
+          (res.unmatched.length > 5 ? ', ...' : '') + `</p>`;
+      }
+      if (res.invalidUrls && res.invalidUrls.length > 0) {
+        html += `<p class="mt-1 text-rose-700">URL YouTube tidak valid (${res.invalidUrls.length} baris).</p>`;
+      }
+      box.className = 'p-3 rounded-xl text-xs bg-emerald-50 border border-emerald-200 text-emerald-900';
+      box.innerHTML = html;
+      box.classList.remove('hidden');
+    }
+
+    async function submitImportYouTubeCsv() {
+      const taskId = appState.selectedGradingTaskId;
+      const classId = appState.activeClassId;
+      const fileInput = document.getElementById('ytCsvFileInput');
+      if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+        return alert('Pilih file CSV hasil Google Form / Google Sheets terlebih dahulu.');
+      }
+
+      const btn = document.getElementById('btnImportYtCsv');
+      btn.disabled = true;
+      btn.textContent = 'Mengimpor...';
+      try {
+        const res = await AppAPI.importYouTubeLinks(taskId, classId, { file: fileInput.files[0] });
+        renderYouTubeLinksTable(res.links || []);
+        showYtImportFeedback(res);
+      } catch (err) {
+        alert('Gagal mengimpor CSV: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Impor File CSV';
+      }
+    }
+
+    async function submitImportYouTubeSheet() {
+      const taskId = appState.selectedGradingTaskId;
+      const classId = appState.activeClassId;
+      const sheetUrl = document.getElementById('ytSheetUrlInput')?.value.trim();
+      if (!sheetUrl) {
+        return alert('Masukkan tautan Google Sheets terlebih dahulu.');
+      }
+
+      const btn = document.getElementById('btnImportYtSheet');
+      btn.disabled = true;
+      btn.textContent = 'Menarik Data...';
+      try {
+        const res = await AppAPI.importYouTubeLinks(taskId, classId, { sheetUrl });
+        renderYouTubeLinksTable(res.links || []);
+        showYtImportFeedback(res);
+      } catch (err) {
+        alert('Gagal menarik Google Sheets: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Tarik Data Google Sheets';
+      }
+    }
+
+    async function submitManualYouTubeLink() {
+      const taskId = appState.selectedGradingTaskId;
+      const classId = appState.activeClassId;
+      const sel = document.getElementById('ytManualStudentSelect');
+      const nim = sel?.value || '';
+      const nama = sel?.options[sel.selectedIndex]?.getAttribute('data-nama') || '';
+      const youtubeUrl = document.getElementById('ytManualUrlInput')?.value.trim() || '';
+
+      if (!nim) return alert('Pilih mahasiswa terlebih dahulu.');
+      if (!youtubeUrl) return alert('Masukkan link video YouTube.');
+
+      try {
+        const res = await AppAPI.saveSingleYouTubeLink(taskId, classId, nim, nama, youtubeUrl);
+        renderYouTubeLinksTable(res.links || []);
+        document.getElementById('ytManualUrlInput').value = '';
+        showYtImportFeedback({ message: res.message });
+      } catch (err) {
+        alert('Gagal menyimpan link YouTube: ' + err.message);
+      }
+    }
+
+    async function deleteYouTubeLink(nim) {
+      if (!confirm('Hapus link video YouTube untuk NIM ' + nim + '?')) return;
+      const taskId = appState.selectedGradingTaskId;
+      const classId = appState.activeClassId;
+      try {
+        const res = await AppAPI.deleteStudentVideoLink(taskId, classId, nim);
+        renderYouTubeLinksTable(res.links || []);
+      } catch (err) {
+        alert('Gagal menghapus link: ' + err.message);
+      }
     }
 
     function confirmDeleteTask(taskId, taskTitle) {

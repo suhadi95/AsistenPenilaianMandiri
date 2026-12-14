@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     drive_folder_id VARCHAR(255) DEFAULT '',
     rubrik_text MEDIUMTEXT,
     bobot_persentase DECIMAL(5,2) DEFAULT 0,
+    submission_type VARCHAR(32) DEFAULT 'file',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -92,6 +93,19 @@ CREATE TABLE IF NOT EXISTS settings (
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS student_video_links (
+    id_link VARCHAR(64) PRIMARY KEY,
+    id_tugas VARCHAR(64) NOT NULL,
+    id_kelas VARCHAR(64) NOT NULL,
+    nim VARCHAR(64) NOT NULL,
+    nama_mahasiswa VARCHAR(255) DEFAULT '',
+    youtube_url TEXT NOT NULL,
+    video_id VARCHAR(32) DEFAULT '',
+    source VARCHAR(64) DEFAULT 'form_import',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Indeks Tambahan untuk Optimalisasi Pencarian & Kecepatan Query
 CREATE INDEX idx_classes_course ON classes(id_mata_kuliah);
 CREATE INDEX idx_students_class ON students(id_kelas);
@@ -101,3 +115,5 @@ CREATE INDEX idx_grades_task_class ON grades(id_tugas, id_kelas);
 CREATE INDEX idx_grades_nim ON grades(nim);
 CREATE INDEX idx_class_folders ON class_task_folders(id_tugas, id_kelas);
 CREATE INDEX idx_courses_user ON courses(id_user);
+CREATE INDEX idx_video_links_task_class ON student_video_links(id_tugas, id_kelas);
+CREATE INDEX idx_video_links_nim ON student_video_links(nim);

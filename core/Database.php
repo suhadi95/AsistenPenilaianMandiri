@@ -529,6 +529,7 @@ class Database {
                 'drive_folder_id'  => 'VARCHAR(255) DEFAULT \'\'',
                 'rubrik_text'      => 'MEDIUMTEXT NULL',
                 'bobot_persentase' => 'DECIMAL(5,2) DEFAULT 0',
+                'submission_type'  => 'VARCHAR(32) DEFAULT \'file\'',
                 'created_at'       => 'DATETIME DEFAULT CURRENT_TIMESTAMP'
             ],
             'grades' => [

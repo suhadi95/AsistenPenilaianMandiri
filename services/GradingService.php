@@ -8,6 +8,7 @@ require_once __DIR__ . '/../core/Helper.php';
 require_once __DIR__ . '/GeminiService.php';
 require_once __DIR__ . '/FileService.php';
 require_once __DIR__ . '/IntegrityService.php';
+require_once __DIR__ . '/YouTubeSubmissionService.php';
 
 class GradingService {
     /**
@@ -97,23 +98,31 @@ class GradingService {
         // jika terjadi HTTP 500, timeout, atau proses terputus.
 
         try {
-            // 1. Ambil berkas jawaban mahasiswa
-            $submission = FileService::getStudentSubmission(
-                $taskId,
-                $classId,
-                $nim,
-                $nama,
-                $settings['rawApiKey'] ?? '',
-                $settings['modelName'] ?? 'gemini-3.5-flash-lite'
-            );
+            $isYouTubeTask = strtolower(trim($task['submission_type'] ?? 'file')) === 'youtube';
+
+            // 1. Ambil berkas jawaban mahasiswa atau link video YouTube
+            if ($isYouTubeTask) {
+                $submission = YouTubeSubmissionService::getStudentVideoSubmission($taskId, $classId, $nim);
+            } else {
+                $submission = FileService::getStudentSubmission(
+                    $taskId,
+                    $classId,
+                    $nim,
+                    $nama,
+                    $settings['rawApiKey'] ?? '',
+                    $settings['modelName'] ?? 'gemini-3.5-flash-lite'
+                );
+            }
 
             if (!$submission['success']) {
                 $subMsg = $submission['message'] ?? '';
                 $lowerMsg = strtolower($subMsg);
 
                 // Jika berkas memang belum dikumpulkan oleh mahasiswa
-                if (str_contains($lowerMsg, 'tidak ditemukan') || str_contains($lowerMsg, 'belum ada berkas')) {
-                    $unsubmittedNote = "Mahasiswa belum mengumpulkan berkas tugas di folder Drive / server.";
+                if (str_contains($lowerMsg, 'tidak ditemukan') || str_contains($lowerMsg, 'belum ada berkas') || str_contains($lowerMsg, 'belum mengumpulkan')) {
+                    $unsubmittedNote = $isYouTubeTask
+                        ? "Mahasiswa belum mengumpulkan link video YouTube pada tugas ini."
+                        : "Mahasiswa belum mengumpulkan berkas tugas di folder Drive / server.";
                     self::saveGrade([
                         'id_tugas'        => $taskId,
                         'id_kelas'        => $classId,
@@ -202,7 +211,9 @@ class GradingService {
             // 5. Pindai Residu Bot AI secara deterministik lokal & integrasi multimodal
             $localText = '';
             try {
-                if (!empty($submission['isTextOnly'])) {
+                if (!empty($submission['isYouTube'])) {
+                    $localText = '';
+                } elseif (!empty($submission['isTextOnly'])) {
                     $localText = $submission['textContent'] ?? '';
                 } else {
                     $subDir = FileService::getSubmissionsDir($taskId, $classId);
@@ -249,7 +260,7 @@ class GradingService {
             }
 
             // 6. Simpan nilai ke basis data
-            $driveUrl = $submission['driveUrl'] ?? '';
+            $driveUrl = $submission['driveFileUrl'] ?? $submission['driveUrl'] ?? '';
             self::saveGrade([
                 'id_tugas'            => $taskId,
                 'id_kelas'            => $classId,

@@ -79,6 +79,35 @@ const AppAPI = {
     return this.call('uploadSubmissionsZip', formData);
   },
 
+  async getTaskVideoLinks(taskId, classId) {
+    return this.call('getTaskVideoLinks', { taskId, classId });
+  },
+
+  async importYouTubeLinks(taskId, classId, payload) {
+    if (payload && payload.file) {
+      const formData = new FormData();
+      formData.append('action', 'importYouTubeLinks');
+      formData.append('taskId', taskId);
+      formData.append('classId', classId);
+      formData.append('file', payload.file);
+      return this.call('importYouTubeLinks', formData);
+    }
+    return this.call('importYouTubeLinks', {
+      taskId,
+      classId,
+      sheetUrl: payload?.sheetUrl || '',
+      csvText: payload?.csvText || ''
+    });
+  },
+
+  async saveSingleYouTubeLink(taskId, classId, nim, nama, youtubeUrl) {
+    return this.call('saveSingleYouTubeLink', { taskId, classId, nim, nama, youtubeUrl });
+  },
+
+  async deleteStudentVideoLink(taskId, classId, nim) {
+    return this.call('deleteStudentVideoLink', { taskId, classId, nim });
+  },
+
   async checkTaskIntegrity(taskId, classId) {
     return this.call('checkTaskIntegrity', { taskId, classId });
   },

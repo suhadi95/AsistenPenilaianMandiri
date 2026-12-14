@@ -11,6 +11,38 @@ class GeminiService {
     private const API_BASE_URL  = 'https://generativelanguage.googleapis.com/v1beta/models';
 
     /**
+     * Mengekstrak ID video YouTube dan menormalkan URL ke format standar
+     * Mendukung: youtube.com/watch?v=..., youtu.be/..., youtube.com/shorts/..., youtube.com/live/..., youtube.com/embed/...
+     */
+    public static function parseYouTubeUrl(string $url): ?array {
+        $url = trim($url);
+        if (empty($url)) {
+            return null;
+        }
+
+        // Pastikan ada skema agar parse_url bekerja konsisten
+        if (!preg_match('#^https?://#i', $url)) {
+            if (preg_match('/^(www\.)?(youtube\.com|youtu\.be)/i', $url)) {
+                $url = 'https://' . $url;
+            } else {
+                return null;
+            }
+        }
+
+        $pattern = '/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/i';
+        if (preg_match($pattern, $url, $matches)) {
+            $videoId = $matches[1];
+            return [
+                'videoId'       => $videoId,
+                'normalizedUrl' => "https://www.youtube.com/watch?v={$videoId}",
+                'originalUrl'   => $url
+            ];
+        }
+
+        return null;
+    }
+
+    /**
      * Menguji keabsahan API Key dan ketersediaan model
      */
     public static function testConnection(string $apiKey, ?string $model = null): array {
@@ -35,7 +67,8 @@ class GeminiService {
             ]
         ];
 
-        $response = self::sendPostRequest($url, $payload);
+        $timeoutSeconds = $isYouTube ? 240 : 90;
+        $response = self::sendPostRequest($url, $payload, $timeoutSeconds);
         $code = $response['http_code'];
         $body = $response['body'];
 
@@ -145,7 +178,8 @@ TUGAS ANDA:
             ]
         ];
 
-        $response = self::sendPostRequest($url, $payload);
+        $timeoutSeconds = $isYouTube ? 240 : 90;
+        $response = self::sendPostRequest($url, $payload, $timeoutSeconds);
         if ($response['http_code'] !== 200) {
             $errMsg = "HTTP {$response['http_code']}";
             $errObj = json_decode($response['body'], true);
@@ -225,9 +259,18 @@ TUGAS ANDA:
             $parts[] = ['text' => "=== AKHIR DOKUMEN SOAL ACUAN ===\n"];
         }
 
-        // 2. Lampirkan Berkas Jawaban Mahasiswa
-        $parts[] = ['text' => "=== BERKAS JAWABAN MAHASISWA: " . ($studentInfo['nama'] ?? '-') . " (NIM: " . ($studentInfo['nim'] ?? '-') . ") - File: " . ($submissionData['fileName'] ?? '') . " ==="];
-        if (!empty($submissionData['isTextOnly'])) {
+        // 2. Lampirkan Berkas Jawaban Mahasiswa (Dokumen/Gambar atau Video YouTube)
+        $isYouTube = !empty($submissionData['isYouTube']) && !empty($submissionData['youtubeUrl']);
+        $parts[] = ['text' => "=== BERKAS JAWABAN MAHASISWA: " . ($studentInfo['nama'] ?? '-') . " (NIM: " . ($studentInfo['nim'] ?? '-') . ") - " . ($isYouTube ? "Video YouTube: " . $submissionData['youtubeUrl'] : "File: " . ($submissionData['fileName'] ?? '')) . " ==="];
+
+        if ($isYouTube) {
+            $parts[] = ['text' => "Di bawah ini adalah tautan video YouTube hasil tugas mahasiswa. Tonton, simak audio/narasi, dan amati seluruh isi visual video tersebut secara menyeluruh untuk menilainya sesuai rubrik."];
+            $parts[] = [
+                'file_data' => [
+                    'file_uri' => $submissionData['youtubeUrl']
+                ]
+            ];
+        } elseif (!empty($submissionData['isTextOnly'])) {
             $parts[] = ['text' => $submissionData['textContent'] ?? ''];
 
             // Lampirkan seluruh gambar/diagram yang diekstrak dari dokumen Word (.docx) secara multimodal
@@ -330,7 +373,8 @@ INSTRUKSI PENILAIAN KRUSIAL:
             ]
         ];
 
-        $response = self::sendPostRequest($url, $payload);
+        $timeoutSeconds = $isYouTube ? 240 : 90;
+        $response = self::sendPostRequest($url, $payload, $timeoutSeconds);
         if ($response['http_code'] !== 200) {
             $errMsg = "HTTP {$response['http_code']}";
             $errObj = json_decode($response['body'], true);
@@ -418,7 +462,8 @@ Kembalikan format JSON sesuai schema."
             ]
         ];
 
-        $response = self::sendPostRequest($url, $payload);
+        $timeoutSeconds = $isYouTube ? 240 : 90;
+        $response = self::sendPostRequest($url, $payload, $timeoutSeconds);
         if ($response['http_code'] !== 200) return null;
 
         $resJson = json_decode($response['body'], true);
@@ -429,7 +474,7 @@ Kembalikan format JSON sesuai schema."
     /**
      * Helper cURL POST request
      */
-    private static function sendPostRequest(string $url, array $payload): array {
+    private static function sendPostRequest(string $url, array $payload, int $timeout = 90): array {
         $ch = curl_init($url);
         $jsonPayload = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         if ($jsonPayload === false) {
@@ -445,7 +490,7 @@ Kembalikan format JSON sesuai schema."
                 'Content-Type: application/json',
                 'Content-Length: ' . strlen($jsonPayload)
             ],
-            CURLOPT_TIMEOUT        => 90,
+            CURLOPT_TIMEOUT        => max(60, $timeout),
             CURLOPT_SSL_VERIFYPEER => false // Kompatibel dengan shared hosting SSL bundles
         ]);
 
