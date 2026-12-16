@@ -139,19 +139,19 @@ class FormFileSubmissionService {
         }
 
         $headers = array_map(fn($h) => strtolower(trim((string)$h)), $rows[0]);
-        $nimCol = null;
-        $nameCol = null;
-        $fileCol = null;
+        $nimCols = [];
+        $nameCols = [];
+        $fileCols = [];
 
-        // 1. Deteksi kolom berdasarkan header Google Form
+        // 1. Deteksi semua kolom kandidat berdasarkan header Google Form (mendukung form bercabang per kelas)
         foreach ($headers as $idx => $h) {
-            if ($nimCol === null && (str_contains($h, 'nim') || str_contains($h, 'npm') || str_contains($h, 'nrp') || str_contains($h, 'nobp') || str_contains($h, 'id mahasiswa'))) {
-                $nimCol = $idx;
+            if (str_contains($h, 'nim') || str_contains($h, 'npm') || str_contains($h, 'nrp') || str_contains($h, 'nobp') || str_contains($h, 'id mahasiswa')) {
+                $nimCols[] = $idx;
             }
-            if ($nameCol === null && (str_contains($h, 'nama') || str_contains($h, 'name'))) {
-                $nameCol = $idx;
+            if (str_contains($h, 'nama') || str_contains($h, 'name')) {
+                $nameCols[] = $idx;
             }
-            if ($fileCol === null && (
+            if (
                 str_contains($h, 'upload') ||
                 str_contains($h, 'file') ||
                 str_contains($h, 'berkas') ||
@@ -163,28 +163,24 @@ class FormFileSubmissionService {
                 str_contains($h, 'link') ||
                 str_contains($h, 'url') ||
                 str_contains($h, 'tautan')
-            )) {
-                $fileCol = $idx;
+            ) {
+                $fileCols[] = $idx;
             }
         }
 
         // 2. Fallback deteksi kolom file dari isi baris data pertama
-        if ($fileCol === null) {
-            for ($r = 1; $r < min(count($rows), 6); $r++) {
+        if (empty($fileCols)) {
+            for ($r = 1; $r < min(count($rows), 10); $r++) {
                 foreach ($rows[$r] as $idx => $val) {
-                    if (!empty(self::extractDriveFileEntries((string)$val))) {
-                        $fileCol = $idx;
-                        break 2;
+                    if (!empty(self::extractDriveFileEntries((string)$val)) && !in_array($idx, $fileCols, true)) {
+                        $fileCols[] = $idx;
                     }
                 }
             }
         }
 
-        if ($fileCol === null) {
+        if (empty($fileCols)) {
             throw new Exception('Kolom Upload File / Link Google Drive tidak ditemukan pada Google Sheet. Pastikan terdapat kolom berisi tautan Google Drive hasil upload Google Form.');
-        }
-        if ($nameCol === null && $nimCol === null) {
-            throw new Exception('Kolom Nama atau NIM tidak ditemukan pada header Google Sheet.');
         }
 
         $students = Database::fetchAll(
@@ -209,15 +205,58 @@ class FormFileSubmissionService {
 
         for ($r = 1; $r < count($rows); $r++) {
             $row = $rows[$r];
-            $rawFileCell = trim((string)($row[$fileCol] ?? ''));
-            if ($rawFileCell === '') {
+
+            // Cari sel file Drive dari kolom file kandidat (atau fallback semua kolom di baris ini)
+            $rawFileCell = '';
+            $driveEntries = [];
+            foreach ($fileCols as $fIdx) {
+                $val = trim((string)($row[$fIdx] ?? ''));
+                if ($val === '') continue;
+                if ($rawFileCell === '') $rawFileCell = $val;
+                $entries = self::extractDriveFileEntries($val);
+                if (!empty($entries)) {
+                    $rawFileCell = $val;
+                    $driveEntries = $entries;
+                    break;
+                }
+            }
+
+            if ($rawFileCell === '' && empty($driveEntries)) {
+                foreach ($row as $idx => $val) {
+                    $val = trim((string)$val);
+                    if ($val === '') continue;
+                    $entries = self::extractDriveFileEntries($val);
+                    if (!empty($entries)) {
+                        $rawFileCell = $val;
+                        $driveEntries = $entries;
+                        break;
+                    }
+                }
+            }
+
+            if ($rawFileCell === '' && empty($driveEntries)) {
                 continue;
             }
 
-            $rawNim = $nimCol !== null ? trim((string)($row[$nimCol] ?? '')) : '';
-            $rawNama = $nameCol !== null ? trim((string)($row[$nameCol] ?? '')) : '';
+            // Kumpulkan nilai NIM & Nama non-kosong dari kolom kandidat untuk tampilan/pencocokan
+            $rawNim = '';
+            foreach ($nimCols as $nIdx) {
+                $v = trim((string)($row[$nIdx] ?? ''));
+                if ($v !== '') {
+                    $rawNim = $v;
+                    break;
+                }
+            }
 
-            $driveEntries = self::extractDriveFileEntries($rawFileCell);
+            $rawNama = '';
+            foreach ($nameCols as $nmIdx) {
+                $v = trim((string)($row[$nmIdx] ?? ''));
+                if ($v !== '') {
+                    $rawNama = $v;
+                    break;
+                }
+            }
+
             if (empty($driveEntries)) {
                 $invalidUrlRows[] = [
                     'row'  => $r + 1,
@@ -232,42 +271,75 @@ class FormFileSubmissionService {
             $selectedDrive = end($driveEntries);
 
             $matchedStudent = null;
+            $matchedInputName = $rawNama;
 
-            // Prioritas 1: Cocokkan via NIM jika ada
-            if ($rawNim !== '') {
-                $lowerNim = strtolower($rawNim);
-                $sanNim = preg_replace('/[^0-9a-z]/', '', $lowerNim);
-                if (isset($studentByNim[$lowerNim])) {
-                    $matchedStudent = $studentByNim[$lowerNim];
-                } elseif ($sanNim !== '' && isset($studentBySanitizedNim[$sanNim])) {
-                    $matchedStudent = $studentBySanitizedNim[$sanNim];
+            // Bangun daftar seluruh sel kandidat (prioritaskan kolom NIM/Nama, lalu semua kolom non-file & non-URL lainnya)
+            $allCandidateCells = [];
+            foreach (array_merge($nimCols, $nameCols) as $idx) {
+                $v = trim((string)($row[$idx] ?? ''));
+                if ($v !== '' && !in_array($idx, $fileCols, true)) {
+                    $allCandidateCells[$idx] = $v;
+                }
+            }
+            foreach ($row as $idx => $val) {
+                if (isset($allCandidateCells[$idx]) || in_array($idx, $fileCols, true)) continue;
+                $v = trim((string)$val);
+                if ($v === '') continue;
+                // Abaikan sel URL, email, atau timestamp murni
+                if (str_contains($v, 'http://') || str_contains($v, 'https://') || filter_var($v, FILTER_VALIDATE_EMAIL)) {
+                    continue;
+                }
+                $allCandidateCells[$idx] = $v;
+            }
+
+            // Prioritas 1: Cocokkan via NIM di semua sel kandidat
+            foreach ($allCandidateCells as $cellVal) {
+                $lowerVal = strtolower($cellVal);
+                $sanVal = preg_replace('/[^0-9a-z]/', '', $lowerVal);
+                if (isset($studentByNim[$lowerVal])) {
+                    $matchedStudent = $studentByNim[$lowerVal];
+                    break;
+                }
+                if ($sanVal !== '' && isset($studentBySanitizedNim[$sanVal])) {
+                    $matchedStudent = $studentBySanitizedNim[$sanVal];
+                    break;
                 }
             }
 
-            // Prioritas 2: Cocokkan via Nama
-            if ($matchedStudent === null && $rawNama !== '') {
-                $normInput = self::normalizeName($rawNama);
+            // Prioritas 2: Cocokkan via Nama di semua sel kandidat (exact match dulu, lalu fuzzy match >= 80%)
+            if ($matchedStudent === null) {
                 $bestScore = 0.0;
                 $bestStudent = null;
+                $bestInput = $rawNama;
 
-                foreach ($students as $st) {
-                    $normStudent = self::normalizeName($st['nama_mahasiswa']);
-                    if ($normStudent === '') continue;
-
-                    if ($normInput === $normStudent) {
-                        $matchedStudent = $st;
-                        break;
+                foreach ($allCandidateCells as $cellVal) {
+                    $normInput = self::normalizeName($cellVal);
+                    if (strlen($normInput) < 3 || is_numeric(str_replace(' ', '', $normInput))) {
+                        continue;
                     }
 
-                    similar_text($normInput, $normStudent, $pct);
-                    if ($pct > $bestScore) {
-                        $bestScore = $pct;
-                        $bestStudent = $st;
+                    foreach ($students as $st) {
+                        $normStudent = self::normalizeName($st['nama_mahasiswa']);
+                        if ($normStudent === '') continue;
+
+                        if ($normInput === $normStudent) {
+                            $matchedStudent = $st;
+                            $matchedInputName = $cellVal;
+                            break 2;
+                        }
+
+                        similar_text($normInput, $normStudent, $pct);
+                        if ($pct > $bestScore) {
+                            $bestScore = $pct;
+                            $bestStudent = $st;
+                            $bestInput = $cellVal;
+                        }
                     }
                 }
 
                 if ($matchedStudent === null && $bestStudent !== null && $bestScore >= 80.0) {
                     $matchedStudent = $bestStudent;
+                    $matchedInputName = $bestInput;
                 }
             }
 
@@ -275,12 +347,20 @@ class FormFileSubmissionService {
                 $matchedByNim[$matchedStudent['nim']] = [
                     'nim'       => $matchedStudent['nim'],
                     'nama'      => $matchedStudent['nama_mahasiswa'],
-                    'inputNama' => $rawNama,
+                    'inputNama' => $matchedInputName,
                     'fileId'    => $selectedDrive['fileId'],
                     'docType'   => $selectedDrive['docType'],
                     'driveUrl'  => $selectedDrive['url']
                 ];
             } else {
+                if ($rawNama === '' && !empty($allCandidateCells)) {
+                    // Ambil teks terpanjang non-tanggal sebagai label baris tidak cocok
+                    foreach ($allCandidateCells as $cVal) {
+                        if (!preg_match('/^\d{1,4}[\/-]\d{1,2}[\/-]\d{1,4}/', $cVal) && strlen($cVal) > strlen($rawNama)) {
+                            $rawNama = $cVal;
+                        }
+                    }
+                }
                 $unmatchedRows[] = [
                     'row'      => $r + 1,
                     'nim'      => $rawNim,
