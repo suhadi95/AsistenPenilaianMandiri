@@ -1902,9 +1902,25 @@ Database::initDatabase();
         <div>
           <label class="block font-semibold text-slate-700 mb-1">Jenis Pengumpulan Tugas</label>
           <select id="modalTaskSubmissionType" onchange="toggleTaskSubmissionTypeUI()" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 font-semibold text-slate-800">
-            <option value="file">Berkas Dokumen / Kode (Google Drive / Upload ZIP)</option>
+            <option value="file">Folder Google Drive / Upload ZIP (Berkas Dokumen / Kode)</option>
+            <option value="sheet">Google Sheet / Google Form (Nama + Upload File)</option>
             <option value="youtube">Video YouTube (via Google Form / CSV / Google Sheets)</option>
           </select>
+        </div>
+
+        <div id="modalTaskSheetSection" class="hidden space-y-2">
+          <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-[11px] text-emerald-900 space-y-1">
+            <p class="font-bold flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+              <span>Panduan Tugas via Google Sheet (Google Form Upload File)</span>
+            </p>
+            <p>1. Google Form cukup berisi pertanyaan <strong>Nama</strong> (atau NIM) dan <strong>Upload File</strong> — nama file mahasiswa tidak harus memuat NIM/Nama.</p>
+            <p>2. Tempel tautan Google Sheets respons Form di bawah ini (atau atur per kelas saat di tab Penilaian).</p>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Tautan Google Sheets Respons Form (Opsional / Default Tugas)</label>
+            <input type="text" id="modalTaskFormSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/..." class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500">
+          </div>
         </div>
 
         <div id="modalTaskYouTubeGuide" class="hidden p-3 bg-rose-50 border border-rose-200 rounded-xl text-[11px] text-rose-900 space-y-1">
@@ -3221,6 +3237,11 @@ Database::initDatabase();
                     <svg class="w-3 h-3 text-rose-600" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
                     <span>Video YouTube</span>
                   </div>
+                ` : (t.submission_type === 'sheet' ? `
+                  <div class="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-md border border-emerald-200">
+                    <svg class="w-3 h-3 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                    <span>Google Sheet (Form)</span>
+                  </div>
                 ` : (t.drive_folder_id ? `
                   <div class="inline-flex items-center gap-1 bg-sky-50 text-sky-700 text-[10px] font-semibold px-2 py-0.5 rounded-md border border-sky-100" title="Folder Drive Tugas: ${t.drive_folder_id}">
                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>
@@ -3267,6 +3288,13 @@ Database::initDatabase();
                   <button onclick="goToGradingTask('${t.id_tugas}')" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-semibold py-2.5 px-3 rounded-xl text-xs shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
                     <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
                     <span>Kelola Link &amp; Nilai Video</span>
+                  </button>
+                </div>
+              ` : (t.submission_type === 'sheet' ? `
+                <div class="space-y-2">
+                  <button onclick="goToGradingTask('${t.id_tugas}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-3 rounded-xl text-xs shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                    <span>Impor Sheet &amp; Nilai Tugas</span>
                   </button>
                 </div>
               ` : (t.drive_folder_id ? `
@@ -3616,19 +3644,24 @@ Database::initDatabase();
       if (completionBanner) completionBanner.classList.add('hidden');
 
       const task = appState.currentTasks.find(t => t.id_tugas === taskId);
-      const isYouTubeTask = !!(task && task.submission_type === 'youtube');
-      document.getElementById('btnSyncDrive')?.classList.toggle('hidden', isYouTubeTask);
-      document.getElementById('btnUploadZip')?.classList.toggle('hidden', isYouTubeTask);
-      document.getElementById('btnImportFormSheet')?.classList.toggle('hidden', isYouTubeTask);
-      document.getElementById('btnClassFolderOverride')?.classList.toggle('hidden', isYouTubeTask);
-      document.getElementById('btnOpenTaskFolder')?.classList.toggle('hidden', isYouTubeTask);
+      const subType = (task && task.submission_type) ? task.submission_type : 'file';
+      const isYouTubeTask = subType === 'youtube';
+      const isSheetTask = subType === 'sheet';
+      const isFolderTask = !isYouTubeTask && !isSheetTask;
+      document.getElementById('btnSyncDrive')?.classList.toggle('hidden', !isFolderTask);
+      document.getElementById('btnUploadZip')?.classList.toggle('hidden', !isFolderTask);
+      document.getElementById('btnImportFormSheet')?.classList.toggle('hidden', !isSheetTask);
+      document.getElementById('btnClassFolderOverride')?.classList.toggle('hidden', !isFolderTask);
+      document.getElementById('btnOpenTaskFolder')?.classList.toggle('hidden', !isFolderTask);
       document.getElementById('btnImportYouTube')?.classList.toggle('hidden', !isYouTubeTask);
 
       if (task) {
         document.getElementById('gradingTaskInfo').classList.remove('hidden');
         document.getElementById('taskInfoWeight').textContent = (t => (t.bobot_persentase > 0 ? t.bobot_persentase + '%' : 'Rata-rata'))(task);
         document.getElementById('taskInfoQuestion').textContent = task.task_file_ref ? 'Tercatat di Drive' : 'Belum diisi';
-        document.getElementById('taskInfoFolder').textContent = isYouTubeTask ? 'Video YouTube (Form)' : (task.drive_folder_id ? 'Tercatat di Drive' : 'Belum diisi');
+        document.getElementById('taskInfoFolder').textContent = isYouTubeTask
+          ? 'Video YouTube (Form)'
+          : (isSheetTask ? 'Google Sheet (Form)' : (task.drive_folder_id ? 'Tercatat di Drive' : 'Belum diisi'));
       }
 
       // Cek status folder drive khusus kelas
@@ -3668,13 +3701,21 @@ Database::initDatabase();
           const folderBadge = document.getElementById('taskInfoFolder');
           const isOAuthConnected = appState.settings?.googleOAuth?.isConnected;
           const activeTask = appState.currentTasks.find(t => t.id_tugas === taskId);
-          const isYouTube = !!(activeTask && activeTask.submission_type === 'youtube');
+          const activeType = (activeTask && activeTask.submission_type) ? activeTask.submission_type : 'file';
+          const isYouTube = activeType === 'youtube';
+          const isSheet = activeType === 'sheet';
           if (folderBadge) {
             if (isYouTube) {
               if (count > 0) {
                 folderBadge.innerHTML = `<span class="inline-flex items-center gap-1 text-emerald-600 font-bold cursor-pointer hover:underline" onclick="openYouTubeLinksModal()"><span>${count} Link Video YouTube</span></span>`;
               } else {
                 folderBadge.innerHTML = `<span class="inline-flex items-center gap-1 text-rose-600 font-semibold cursor-pointer hover:underline" onclick="openYouTubeLinksModal()"><span>0 Link (Klik Impor YouTube)</span></span>`;
+              }
+            } else if (isSheet) {
+              if (count > 0) {
+                folderBadge.innerHTML = `<span class="inline-flex items-center gap-1 text-emerald-600 font-bold cursor-pointer hover:underline" onclick="openFormSheetImportModal()"><span>${count} Berkas (Google Sheet)</span></span>`;
+              } else {
+                folderBadge.innerHTML = `<span class="inline-flex items-center gap-1 text-emerald-700 font-semibold cursor-pointer hover:underline" onclick="openFormSheetImportModal()"><span>0 Berkas (Klik Impor Sheet)</span></span>`;
               }
             } else if (count > 0) {
               folderBadge.innerHTML = `<span class="inline-flex items-center gap-1 text-emerald-600 font-bold"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span>${count} Berkas di Server</span></span>`;
@@ -3866,6 +3907,11 @@ Database::initDatabase();
         if (task && task.submission_type === 'youtube') {
           showGlobalAlert('Belum ada link video YouTube mahasiswa yang diimpor untuk kelas ini. Silakan impor CSV Google Form atau link Google Sheets.', 'warning');
           openYouTubeLinksModal();
+          return;
+        }
+        if (task && task.submission_type === 'sheet') {
+          showGlobalAlert('Belum ada berkas mahasiswa yang diimpor dari Google Sheet untuk kelas ini. Silakan tarik data dari Google Sheet terlebih dahulu.', 'warning');
+          openFormSheetImportModal();
           return;
         }
         const hasDriveFolder = task && task.drive_folder_id;
@@ -4936,6 +4982,8 @@ Database::initDatabase();
       if (tFolderEl) tFolderEl.value = '';
       const tSubTypeEl = document.getElementById('modalTaskSubmissionType');
       if (tSubTypeEl) tSubTypeEl.value = 'file';
+      const tSheetUrlEl = document.getElementById('modalTaskFormSheetUrl');
+      if (tSheetUrlEl) tSheetUrlEl.value = '';
       toggleTaskSubmissionTypeUI();
       const tRubricEl = document.getElementById('modalTaskRubric');
       if (tRubricEl) {
@@ -4984,6 +5032,8 @@ Database::initDatabase();
           document.getElementById('modalTaskFolderId').value = task.drive_folder_id || '';
           const tSubTypeEl = document.getElementById('modalTaskSubmissionType');
           if (tSubTypeEl) tSubTypeEl.value = task.submission_type || 'file';
+          const tSheetUrlEl = document.getElementById('modalTaskFormSheetUrl');
+          if (tSheetUrlEl) tSheetUrlEl.value = task.form_sheet_url || '';
           toggleTaskSubmissionTypeUI();
           document.getElementById('modalTaskRubric').value = task.rubrik_text || '';
 
@@ -5020,6 +5070,7 @@ Database::initDatabase();
         task_file_ref: document.getElementById('modalTaskQuestionRef').value.trim(),
         drive_folder_id: document.getElementById('modalTaskFolderId').value.trim(),
         submission_type: document.getElementById('modalTaskSubmissionType')?.value || 'file',
+        form_sheet_url: document.getElementById('modalTaskFormSheetUrl')?.value.trim() || '',
         rubrik_text: document.getElementById('modalTaskRubric').value.trim()
       };
 
@@ -5071,8 +5122,10 @@ Database::initDatabase();
     function toggleTaskSubmissionTypeUI() {
       const type = document.getElementById('modalTaskSubmissionType')?.value || 'file';
       const isYt = type === 'youtube';
+      const isSheet = type === 'sheet';
       document.getElementById('modalTaskYouTubeGuide')?.classList.toggle('hidden', !isYt);
-      document.getElementById('modalTaskDriveFolderSection')?.classList.toggle('hidden', isYt);
+      document.getElementById('modalTaskSheetSection')?.classList.toggle('hidden', !isSheet);
+      document.getElementById('modalTaskDriveFolderSection')?.classList.toggle('hidden', isYt || isSheet);
     }
 
     function openYouTubeLinksModal() {

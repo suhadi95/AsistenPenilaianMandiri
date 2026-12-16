@@ -834,21 +834,22 @@ try {
             $rubrikText = trim($data['rubrik_text'] ?? '');
             $bobot = (float)($data['bobot_persentase'] ?? 0);
             $submissionType = strtolower(trim($data['submission_type'] ?? 'file'));
-            if (!in_array($submissionType, ['file', 'youtube'], true)) {
+            if (!in_array($submissionType, ['file', 'sheet', 'youtube'], true)) {
                 $submissionType = 'file';
             }
+            $formSheetUrl = trim($data['form_sheet_url'] ?? '');
 
             $existing = Database::fetchOne("SELECT id_tugas FROM tasks WHERE id_tugas = ?", [$taskId]);
             if ($existing) {
                 Database::execute(
-                    "UPDATE tasks SET id_mata_kuliah = ?, judul_tugas = ?, deskripsi = ?, task_file_ref = ?, drive_folder_id = ?, rubrik_text = ?, bobot_persentase = ?, submission_type = ? WHERE id_tugas = ?",
-                    [$courseId, $judul, $deskripsi, $taskFileRef, $driveFolderId, $rubrikText, $bobot, $submissionType, $taskId]
+                    "UPDATE tasks SET id_mata_kuliah = ?, judul_tugas = ?, deskripsi = ?, task_file_ref = ?, drive_folder_id = ?, rubrik_text = ?, bobot_persentase = ?, submission_type = ?, form_sheet_url = ? WHERE id_tugas = ?",
+                    [$courseId, $judul, $deskripsi, $taskFileRef, $driveFolderId, $rubrikText, $bobot, $submissionType, $formSheetUrl, $taskId]
                 );
             } else {
                 Database::execute(
-                    "INSERT INTO tasks (id_tugas, id_mata_kuliah, judul_tugas, deskripsi, task_file_ref, drive_folder_id, rubrik_text, bobot_persentase, submission_type, created_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    [$taskId, $courseId, $judul, $deskripsi, $taskFileRef, $driveFolderId, $rubrikText, $bobot, $submissionType, date('Y-m-d H:i:s')]
+                    "INSERT INTO tasks (id_tugas, id_mata_kuliah, judul_tugas, deskripsi, task_file_ref, drive_folder_id, rubrik_text, bobot_persentase, submission_type, form_sheet_url, created_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [$taskId, $courseId, $judul, $deskripsi, $taskFileRef, $driveFolderId, $rubrikText, $bobot, $submissionType, $formSheetUrl, date('Y-m-d H:i:s')]
                 );
             }
 
@@ -876,7 +877,8 @@ try {
                     'deskripsi'        => $deskripsi,
                     'drive_folder_id'  => $driveFolderId,
                     'bobot_persentase' => $bobot,
-                    'submission_type'  => $submissionType
+                    'submission_type'  => $submissionType,
+                    'form_sheet_url'   => $formSheetUrl
                 ]
             ]);
             break;
@@ -886,6 +888,7 @@ try {
             $taskId = trim($input['taskId'] ?? $input['id'] ?? '');
             Database::execute("DELETE FROM grades WHERE id_tugas = ?", [$taskId]);
             Database::execute("DELETE FROM student_video_links WHERE id_tugas = ?", [$taskId]);
+            try { Database::execute("DELETE FROM task_class_form_sheets WHERE id_tugas = ?", [$taskId]); } catch (Throwable $e) {}
             Database::execute("DELETE FROM class_task_folders WHERE id_tugas = ?", [$taskId]);
             Database::execute("DELETE FROM tasks WHERE id_tugas = ?", [$taskId]);
             Helper::json(['success' => true, 'message' => 'Tugas berhasil dihapus.']);

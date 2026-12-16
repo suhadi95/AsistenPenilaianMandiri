@@ -12,7 +12,8 @@ require_once __DIR__ . '/YouTubeSubmissionService.php';
 class FormFileSubmissionService {
 
     /**
-     * Mengambil URL Google Sheet terakhir yang tersimpan untuk tugas & kelas tertentu
+     * Mengambil URL Google Sheet terakhir yang tersimpan untuk tugas & kelas tertentu,
+     * atau fallback ke URL Google Sheet bawaan pada pengaturan tugas (Kelola Tugas)
      */
     public static function getSavedSheetUrl(string $taskId, string $classId): string {
         try {
@@ -20,7 +21,20 @@ class FormFileSubmissionService {
                 "SELECT sheet_url FROM task_class_form_sheets WHERE id_tugas = ? AND id_kelas = ? LIMIT 1",
                 [$taskId, $classId]
             );
-            return trim((string)($row['sheet_url'] ?? ''));
+            $classUrl = trim((string)($row['sheet_url'] ?? ''));
+            if ($classUrl !== '') {
+                return $classUrl;
+            }
+        } catch (Throwable $e) {
+            // Lanjutkan fallback ke tabel tasks
+        }
+
+        try {
+            $taskRow = Database::fetchOne(
+                "SELECT form_sheet_url FROM tasks WHERE id_tugas = ? LIMIT 1",
+                [$taskId]
+            );
+            return trim((string)($taskRow['form_sheet_url'] ?? ''));
         } catch (Throwable $e) {
             return '';
         }
