@@ -108,6 +108,31 @@ const AppAPI = {
     return this.call('deleteStudentVideoLink', { taskId, classId, nim });
   },
 
+  async getFormSheetConfig(taskId, classId) {
+    return this.call('getFormSheetConfig', { taskId, classId });
+  },
+
+  async importFormFileSheet(taskId, classId, payload) {
+    if (payload && payload.file) {
+      const formData = new FormData();
+      formData.append('action', 'importFormFileSheet');
+      formData.append('taskId', taskId);
+      formData.append('classId', classId);
+      formData.append('file', payload.file);
+      return this.call('importFormFileSheet', formData);
+    }
+    return this.call('importFormFileSheet', {
+      taskId,
+      classId,
+      sheetUrl: payload?.sheetUrl || '',
+      csvText: payload?.csvText || ''
+    });
+  },
+
+  async assignFormFileToStudent(taskId, classId, nim, fileId, driveUrl) {
+    return this.call('assignFormFileToStudent', { taskId, classId, nim, fileId, driveUrl });
+  },
+
   async checkTaskIntegrity(taskId, classId) {
     return this.call('checkTaskIntegrity', { taskId, classId });
   },

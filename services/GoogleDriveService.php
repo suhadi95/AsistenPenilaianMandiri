@@ -367,6 +367,39 @@ class GoogleDriveService {
     }
 
     /**
+     * Mengambil metadata satu berkas dari Google Drive berdasarkan File ID
+     */
+    public static function getFileMetadata(string $fileId, ?string $userId = null): ?array {
+        $token = self::getValidAccessToken($userId);
+        if (!$token || empty($fileId)) return null;
+
+        $url = self::DRIVE_API_URL . "/files/" . urlencode($fileId) . "?" . http_build_query([
+            'fields'            => 'id, name, mimeType, size, modifiedTime',
+            'supportsAllDrives' => 'true'
+        ]);
+
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER     => ["Authorization: Bearer {$token}"],
+            CURLOPT_TIMEOUT        => 20,
+            CURLOPT_SSL_VERIFYPEER => true
+        ]);
+
+        $res = curl_exec($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($code >= 200 && $code < 300) {
+            $json = json_decode((string)$res, true);
+            if (is_array($json) && !empty($json['id'])) {
+                return $json;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Mengunduh konten satu berkas dari Google Drive langsung
      */
     public static function downloadFile(string $fileId, string $targetPath, string $mimeType = '', ?string $userId = null): bool {

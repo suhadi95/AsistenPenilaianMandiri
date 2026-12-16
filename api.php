@@ -19,6 +19,7 @@ require_once __DIR__ . '/services/GoogleDriveService.php';
 require_once __DIR__ . '/services/UserService.php';
 require_once __DIR__ . '/services/UpdateService.php';
 require_once __DIR__ . '/services/YouTubeSubmissionService.php';
+require_once __DIR__ . '/services/FormFileSubmissionService.php';
 
 // Pastikan sesi & database terinisialisasi
 UserService::startSession();
@@ -1005,6 +1006,86 @@ try {
                 'success' => true,
                 'links'   => $allLinks,
                 'message' => "Link YouTube untuk NIM {$nim} telah dihapus."
+            ]);
+            break;
+
+        case 'getFormSheetConfig':
+            UserService::requireAuth();
+            $taskId = trim($input['taskId'] ?? $_GET['taskId'] ?? '');
+            $classId = trim($input['classId'] ?? $_GET['classId'] ?? '');
+            if (!$taskId || !$classId) {
+                throw new Exception("Parameter taskId dan classId wajib disertakan.");
+            }
+            $savedUrl = FormFileSubmissionService::getSavedSheetUrl($taskId, $classId);
+            Helper::json([
+                'success'  => true,
+                'sheetUrl' => $savedUrl
+            ]);
+            break;
+
+        case 'importFormFileSheet':
+            $user = UserService::requireAuth();
+            $taskId = trim($_POST['taskId'] ?? $input['taskId'] ?? '');
+            $classId = trim($_POST['classId'] ?? $input['classId'] ?? '');
+            if (!$taskId || !$classId) {
+                throw new Exception("Parameter taskId dan classId wajib disertakan.");
+            }
+
+            $csvContent = '';
+            $sheetUrl = trim($_POST['sheetUrl'] ?? $input['sheetUrl'] ?? '');
+
+            if (!empty($_FILES['file']['tmp_name']) && is_uploaded_file($_FILES['file']['tmp_name'])) {
+                $csvContent = file_get_contents($_FILES['file']['tmp_name']);
+            } elseif ($sheetUrl !== '') {
+                $sheetRes = YouTubeSubmissionService::fetchGoogleSheetCsv($sheetUrl, $user['id_user']);
+                $csvContent = $sheetRes['csvContent'];
+            } elseif (!empty($input['csvText'])) {
+                $csvContent = (string)$input['csvText'];
+            } else {
+                throw new Exception("Pilih file CSV hasil Google Form atau masukkan tautan Google Sheets terlebih dahulu.");
+            }
+
+            $res = FormFileSubmissionService::importFromSheet($taskId, $classId, $csvContent, $user['id_user'], $sheetUrl ?: null);
+            Helper::json($res);
+            break;
+
+        case 'assignFormFileToStudent':
+            $user = UserService::requireAuth();
+            $taskId = trim($input['taskId'] ?? '');
+            $classId = trim($input['classId'] ?? '');
+            $nim = trim($input['nim'] ?? '');
+            $driveUrl = trim($input['driveUrl'] ?? '');
+            $fileId = trim($input['fileId'] ?? '');
+
+            if (!$taskId || !$classId || !$nim || (!$fileId && !$driveUrl)) {
+                throw new Exception("Parameter taskId, classId, nim, dan fileId/driveUrl wajib diisi.");
+            }
+            if (!$fileId && $driveUrl) {
+                $entries = FormFileSubmissionService::extractDriveFileEntries($driveUrl);
+                if (empty($entries)) {
+                    throw new Exception("Tautan Google Drive tidak valid.");
+                }
+                $last = end($entries);
+                $fileId = $last['fileId'];
+                $driveUrl = $last['url'];
+            }
+
+            $res = FormFileSubmissionService::downloadStudentDriveFile($taskId, $classId, $nim, $fileId, $driveUrl, $user['id_user']);
+            if (!$res['success']) {
+                throw new Exception($res['message'] ?? 'Gagal mengunduh file mahasiswa.');
+            }
+
+            $submissionsDir = FileService::getSubmissionsDir($taskId, $classId);
+            $submissionFiles = is_dir($submissionsDir)
+                ? array_values(array_diff(scandir($submissionsDir), ['.', '..', 'drive_files_map.json']))
+                : [];
+
+            Helper::json([
+                'success'       => true,
+                'fileName'      => $res['fileName'],
+                'driveUrl'      => $res['driveUrl'],
+                'uploadedCount' => count($submissionFiles),
+                'message'       => "Berkas berhasil dipetakan & diunduh untuk NIM {$nim} ({$res['fileName']})."
             ]);
             break;
 

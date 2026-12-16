@@ -512,6 +512,10 @@ Database::initDatabase();
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
                 <span>Upload ZIP</span>
               </button>
+              <button type="button" onclick="openFormSheetImportModal()" id="btnImportFormSheet" class="bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs px-3 sm:px-3.5 py-2 rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer" title="Impor berkas tugas mahasiswa dari Google Sheet (Google Form berisi Nama & Upload File)">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                <span>Impor Sheet (Form)</span>
+              </button>
               <button type="button" onclick="openYouTubeLinksModal()" id="btnImportYouTube" class="hidden bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 font-semibold text-xs px-3 sm:px-3.5 py-2 rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer" title="Impor link video YouTube mahasiswa dari Google Form (CSV / Google Sheets) atau tambah manual">
                 <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
                 <span>Impor Link YouTube</span>
@@ -2016,6 +2020,59 @@ Database::initDatabase();
 
       <div class="flex justify-end pt-2 border-t border-slate-100">
         <button onclick="closeModal('youtubeLinksModal')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold text-xs">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4C. MODAL IMPOR BERKAS DARI GOOGLE SHEET (GOOGLE FORM: NAMA + UPLOAD FILE) -->
+  <div id="formSheetImportModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+            <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+            <span>Impor Berkas dari Google Sheet (Google Form)</span>
+          </h3>
+          <p class="text-xs text-slate-400 mt-0.5">Cocokkan kolom <strong>Nama</strong> (atau NIM) dari Google Sheet dan unduh otomatis berkas dari kolom <strong>Upload File</strong>.</p>
+        </div>
+        <button onclick="closeModal('formSheetImportModal')" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      </div>
+
+      <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-[11px] text-emerald-900 space-y-1">
+        <p class="font-bold">Cara Kerja:</p>
+        <p>1. Google Form cukup berisi pertanyaan <strong>Nama</strong> (atau NIM) dan <strong>Upload File</strong>. Nama file yang diunggah mahasiswa tidak harus memuat NIM/Nama.</p>
+        <p>2. Pastikan akun Google Drive Anda sudah terhubung di <strong>Pengaturan</strong> agar sistem dapat mengunduh file privat hasil Google Form (jika lebih dari 1 file diunggah, file terakhir yang diambil).</p>
+        <p>3. Sistem menyimpan berkas ke server dengan prefiks NIM (<code>NIM_NamaFile</code>) sehingga penilaian &amp; cek plagiasi tetap akurat.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+        <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+          <p class="font-bold text-slate-800">Opsi 1: Tautan Google Sheets</p>
+          <p class="text-[11px] text-slate-500">URL Sheet akan tersimpan otomatis untuk tugas &amp; kelas ini.</p>
+          <input type="text" id="formSheetUrlInput" placeholder="https://docs.google.com/spreadsheets/d/..." class="w-full p-2 bg-white border border-slate-200 rounded-lg text-xs">
+          <button type="button" onclick="submitImportFormFileSheet()" id="btnImportFormSheetUrl" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-xs transition cursor-pointer">Tarik Data &amp; Unduh Berkas</button>
+        </div>
+
+        <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+          <p class="font-bold text-slate-800">Opsi 2: Upload File CSV (Google Form)</p>
+          <p class="text-[11px] text-slate-500">Unduh Sheet sebagai <code>.csv</code> lalu unggah di sini.</p>
+          <input type="file" id="formSheetCsvInput" accept=".csv,text/csv" class="w-full text-[11px] bg-white border border-slate-200 rounded-lg p-1.5">
+          <button type="button" onclick="submitImportFormFileCsv()" id="btnImportFormSheetCsv" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-xs transition cursor-pointer">Impor File CSV &amp; Unduh</button>
+        </div>
+      </div>
+
+      <div id="formSheetImportAlert" class="hidden p-3 rounded-xl text-xs space-y-2"></div>
+
+      <div id="formSheetUnmatchedBox" class="hidden border border-amber-200 bg-amber-50/50 rounded-xl overflow-hidden">
+        <div class="px-3.5 py-2 bg-amber-50 border-b border-amber-200 flex items-center justify-between">
+          <span class="text-xs font-bold text-amber-900">Baris Tidak Cocok Otomatis (<span id="formSheetUnmatchedCount">0</span>)</span>
+          <span class="text-[11px] text-amber-700">Pilih mahasiswa secara manual jika terjadi salah ketik nama</span>
+        </div>
+        <div class="max-h-52 overflow-y-auto divide-y divide-amber-100" id="formSheetUnmatchedList"></div>
+      </div>
+
+      <div class="flex justify-end pt-2 border-t border-slate-100">
+        <button onclick="closeModal('formSheetImportModal')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold text-xs">Tutup</button>
       </div>
     </div>
   </div>
@@ -3562,6 +3619,7 @@ Database::initDatabase();
       const isYouTubeTask = !!(task && task.submission_type === 'youtube');
       document.getElementById('btnSyncDrive')?.classList.toggle('hidden', isYouTubeTask);
       document.getElementById('btnUploadZip')?.classList.toggle('hidden', isYouTubeTask);
+      document.getElementById('btnImportFormSheet')?.classList.toggle('hidden', isYouTubeTask);
       document.getElementById('btnClassFolderOverride')?.classList.toggle('hidden', isYouTubeTask);
       document.getElementById('btnOpenTaskFolder')?.classList.toggle('hidden', isYouTubeTask);
       document.getElementById('btnImportYouTube')?.classList.toggle('hidden', !isYouTubeTask);
@@ -5186,6 +5244,173 @@ Database::initDatabase();
         renderYouTubeLinksTable(res.links || []);
       } catch (err) {
         alert('Gagal menghapus link: ' + err.message);
+      }
+    }
+
+    async function openFormSheetImportModal() {
+      const taskId = appState.selectedGradingTaskId;
+      const classId = appState.activeClassId;
+      if (!taskId || !classId) {
+        return alert('Pilih kelas dan tugas terlebih dahulu.');
+      }
+
+      const alertBox = document.getElementById('formSheetImportAlert');
+      if (alertBox) alertBox.classList.add('hidden');
+      const unmatchedBox = document.getElementById('formSheetUnmatchedBox');
+      if (unmatchedBox) unmatchedBox.classList.add('hidden');
+      const csvInput = document.getElementById('formSheetCsvInput');
+      if (csvInput) csvInput.value = '';
+      const urlInput = document.getElementById('formSheetUrlInput');
+      if (urlInput) urlInput.value = '';
+
+      openModal('formSheetImportModal');
+
+      try {
+        const cfg = await AppAPI.getFormSheetConfig(taskId, classId);
+        if (cfg && cfg.sheetUrl && urlInput) {
+          urlInput.value = cfg.sheetUrl;
+        }
+      } catch (e) {}
+    }
+
+    function updateServerSubmissionCountUI(count) {
+      appState.uploadedSubmissionCount = count || 0;
+      const folderBadge = document.getElementById('taskInfoFolder');
+      if (folderBadge) {
+        if (count > 0) {
+          folderBadge.innerHTML = `<span class="inline-flex items-center gap-1 text-emerald-600 font-bold"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span>${count} Berkas di Server</span></span>`;
+        }
+      }
+    }
+
+    function showFormSheetImportFeedback(res) {
+      const box = document.getElementById('formSheetImportAlert');
+      if (box) {
+        let html = `<p class="font-bold">${escapeHtml(res.message || 'Impor selesai.')}</p>`;
+        html += `<p class="mt-1">Total berkas mahasiswa tersimpan di server saat ini: <strong>${res.uploadedCount || 0}</strong> berkas.</p>`;
+
+        if (res.downloadErrors && res.downloadErrors.length > 0) {
+          html += `<p class="mt-1.5 text-rose-700 font-semibold">Gagal mengunduh (${res.downloadErrors.length} mahasiswa):</p><ul class="list-disc pl-4 text-rose-700">` +
+            res.downloadErrors.slice(0, 5).map(e => `<li>${escapeHtml(e.nim)} (${escapeHtml(e.nama)}): ${escapeHtml(e.message)}</li>`).join('') +
+            (res.downloadErrors.length > 5 ? `<li>... dan ${res.downloadErrors.length - 5} lainnya</li>` : '') +
+            `</ul>`;
+        }
+        if (res.invalidUrls && res.invalidUrls.length > 0) {
+          html += `<p class="mt-1 text-amber-800">Baris tanpa tautan Google Drive valid: ${res.invalidUrls.length} baris.</p>`;
+        }
+
+        box.className = (res.downloadedCount > 0)
+          ? 'p-3 rounded-xl text-xs bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-1'
+          : 'p-3 rounded-xl text-xs bg-amber-50 border border-amber-200 text-amber-900 space-y-1';
+        box.innerHTML = html;
+        box.classList.remove('hidden');
+      }
+
+      const unmatchedBox = document.getElementById('formSheetUnmatchedBox');
+      const unmatchedList = document.getElementById('formSheetUnmatchedList');
+      const unmatchedCount = document.getElementById('formSheetUnmatchedCount');
+      const unmatched = res.unmatched || [];
+
+      if (unmatchedBox && unmatchedList && unmatchedCount) {
+        if (unmatched.length === 0) {
+          unmatchedBox.classList.add('hidden');
+        } else {
+          unmatchedCount.textContent = unmatched.length;
+          const students = appState.currentGrades || [];
+          const optionsHtml = '<option value="">-- Pilih Mahasiswa --</option>' +
+            students.map(s => `<option value="${escapeHtml(s.nim)}">${escapeHtml(s.nim)} - ${escapeHtml(s.nama_mahasiswa || '')}</option>`).join('');
+
+          unmatchedList.innerHTML = unmatched.map((u, idx) => `
+            <div class="p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs bg-white" id="unmatchedRow_${idx}">
+              <div class="min-w-0">
+                <p class="font-semibold text-slate-800 truncate">Baris ${u.row}: ${escapeHtml(u.nama || u.nim || 'Tanpa Nama')}</p>
+                <a href="${escapeHtml(u.driveUrl)}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-blue-600 hover:underline truncate block">${escapeHtml(u.driveUrl)}</a>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <select id="unmatchedSelect_${idx}" class="p-1.5 bg-slate-50 border border-slate-200 rounded-lg text-[11px] max-w-[180px]">${optionsHtml}</select>
+                <button type="button" onclick="assignUnmatchedFormFile(${idx}, '${escapeHtml(u.fileId)}', '${escapeHtml(u.driveUrl)}', this)" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-[11px] cursor-pointer">Petakan</button>
+              </div>
+            </div>
+          `).join('');
+          unmatchedBox.classList.remove('hidden');
+        }
+      }
+
+      if (typeof res.uploadedCount !== 'undefined') {
+        updateServerSubmissionCountUI(res.uploadedCount);
+      }
+    }
+
+    async function submitImportFormFileSheet() {
+      const taskId = appState.selectedGradingTaskId;
+      const classId = appState.activeClassId;
+      const sheetUrl = document.getElementById('formSheetUrlInput')?.value.trim();
+      if (!sheetUrl) {
+        return alert('Masukkan tautan Google Sheets terlebih dahulu.');
+      }
+
+      const btn = document.getElementById('btnImportFormSheetUrl');
+      btn.disabled = true;
+      btn.textContent = 'Menarik & Mengunduh...';
+      try {
+        const res = await AppAPI.importFormFileSheet(taskId, classId, { sheetUrl });
+        showFormSheetImportFeedback(res);
+      } catch (err) {
+        alert('Gagal mengimpor dari Google Sheets: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Tarik Data & Unduh Berkas';
+      }
+    }
+
+    async function submitImportFormFileCsv() {
+      const taskId = appState.selectedGradingTaskId;
+      const classId = appState.activeClassId;
+      const fileInput = document.getElementById('formSheetCsvInput');
+      if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+        return alert('Pilih file CSV hasil Google Form / Google Sheets terlebih dahulu.');
+      }
+
+      const btn = document.getElementById('btnImportFormSheetCsv');
+      btn.disabled = true;
+      btn.textContent = 'Mengimpor & Mengunduh...';
+      try {
+        const res = await AppAPI.importFormFileSheet(taskId, classId, { file: fileInput.files[0] });
+        showFormSheetImportFeedback(res);
+      } catch (err) {
+        alert('Gagal mengimpor file CSV: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Impor File CSV & Unduh';
+      }
+    }
+
+    async function assignUnmatchedFormFile(idx, fileId, driveUrl, btnEl) {
+      const taskId = appState.selectedGradingTaskId;
+      const classId = appState.activeClassId;
+      const sel = document.getElementById(`unmatchedSelect_${idx}`);
+      const nim = sel?.value || '';
+      if (!nim) {
+        return alert('Pilih mahasiswa terlebih dahulu.');
+      }
+
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = 'Mengunduh...';
+      }
+      try {
+        const res = await AppAPI.assignFormFileToStudent(taskId, classId, nim, fileId, driveUrl);
+        updateServerSubmissionCountUI(res.uploadedCount);
+        const row = document.getElementById(`unmatchedRow_${idx}`);
+        if (row) {
+          row.innerHTML = `<div class="text-emerald-700 font-semibold text-xs py-1">✅ Berhasil dipetakan ke NIM ${escapeHtml(nim)} (${escapeHtml(res.fileName)})</div>`;
+        }
+      } catch (err) {
+        alert('Gagal memetakan berkas: ' + err.message);
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = 'Petakan';
+        }
       }
     }
 
